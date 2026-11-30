@@ -33,14 +33,22 @@ public:
     // Parameters live here. The editor attaches to them by ID.
     juce::AudioProcessorValueTreeState apvts;
 
-    // Output level metering. The audio thread records the loudest sample it has seen;
-    // the UI timer calls this to read that peak (linear, 0..1+) and reset it.
+    // Level metering. The audio thread records the loudest sample it has seen at each metering
+    // point; the UI timer calls getAndResetPeak to read that peak (linear, 0..1+) and reset it.
     // channel: 0 = left, 1 = right. Lock-free, safe to call from any thread.
-    float getAndResetPeak (int channel) noexcept { return peaks[(size_t) channel].exchange (0.0f); }
+    enum class Meter { input = 0, output = 1 };
+
+    float getAndResetPeak (Meter meter, int channel) noexcept
+    {
+        return peaks[peakIndex (meter, channel)].exchange (0.0f);
+    }
 
 private:
-    std::array<std::atomic<float>, 2> peaks { { { 0.0f }, { 0.0f } } };
+    static size_t peakIndex (Meter meter, int channel) noexcept { return (size_t) meter * 2 + (size_t) channel; }
 
+    std::array<std::atomic<float>, 4> peaks { { { 0.0f }, { 0.0f }, { 0.0f }, { 0.0f } } };
+
+    void recordPeaks (Meter meter, const juce::AudioBuffer<float>& buffer) noexcept;
     static void raisePeak (std::atomic<float>& peak, float value) noexcept;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();

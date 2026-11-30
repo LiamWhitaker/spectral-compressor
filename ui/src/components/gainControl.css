@@ -1,0 +1,22 @@
+.gain-control {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 20px;
+}
+.gain-control__label {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+	letter-spacing: 0.15em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+}
+.gain-control__readout {
+	font-size: 42px;
+	font-variant-numeric: tabular-nums;
+}
+.gain-control input[type="range"] {
+	width: 280px;
+	accent-color: var(--accent);
+}

@@ -51,6 +51,8 @@ void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const int numSamples = buffer.getNumSamples();
     const int numChannels = buffer.getNumChannels();
 
+    recordPeaks (Meter::input, buffer); // before the gain is applied
+
     for (int i = 0; i < numSamples; ++i)
     {
         const float g = smoothedGain.getNextValue();
@@ -58,14 +60,20 @@ void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             buffer.getWritePointer (ch)[i] *= g;
     }
 
-    // Meter the output. A mono track feeds both bars.
-    if (numChannels > 0)
-    {
-        const float left  = buffer.getMagnitude (0, 0, numSamples);
-        const float right = numChannels > 1 ? buffer.getMagnitude (1, 0, numSamples) : left;
-        raisePeak (peaks[0], left);
-        raisePeak (peaks[1], right);
-    }
+    recordPeaks (Meter::output, buffer); // after
+}
+
+// Record the loudest sample per channel. A mono track feeds both sides.
+void WebGainProcessor::recordPeaks (Meter meter, const juce::AudioBuffer<float>& buffer) noexcept
+{
+    const int numSamples = buffer.getNumSamples();
+    if (buffer.getNumChannels() == 0)
+        return;
+
+    const float left  = buffer.getMagnitude (0, 0, numSamples);
+    const float right = buffer.getNumChannels() > 1 ? buffer.getMagnitude (1, 0, numSamples) : left;
+    raisePeak (peaks[peakIndex (meter, 0)], left);
+    raisePeak (peaks[peakIndex (meter, 1)], right);
 }
 
 // Keep the largest value seen since the UI last read it (atomic "max"), so a short

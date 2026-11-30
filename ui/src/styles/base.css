@@ -1,0 +1,39 @@
+/* Page-wide styles and the color palette. Components use these variables (the level meter
+   reads them for its canvas drawing too), so colors are defined in one place. */
+:root {
+	color-scheme: dark;
+
+	--bg: #161844;
+	--text: #e8e9ec;
+	--text-dim: #8b90a0;
+	--accent: #5b8cff;
+	--border: #2c303a;
+
+	--meter-track: #1f2230;
+	--meter-ok: #3ecf8e;
+	--meter-warn: #f5c542;
+	--meter-clip: #ff5c5c;
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+}
+
+body {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--bg);
+	color: var(--text);
+	font-family: system-ui, sans-serif;
+	user-select: none;
+}
+
+#app {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 20px;
+}
