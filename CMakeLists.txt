@@ -40,11 +40,17 @@ configure_file(
     ${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/index.js
     ${UI_GEN_DIR}/juce_frontend.js
     COPYONLY)
+# index.js does `import "./check_native_interop.js"`, so that file must ship too.
+configure_file(
+    ${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/check_native_interop.js
+    ${UI_GEN_DIR}/check_native_interop.js
+    COPYONLY)
 
 # Embed the UI files into the binary (exposed as BinaryData::index_html etc.)
 juce_add_binary_data(WebGainUI SOURCES
     ui/index.html
-    ${UI_GEN_DIR}/juce_frontend.js)
+    ${UI_GEN_DIR}/juce_frontend.js
+    ${UI_GEN_DIR}/check_native_interop.js)
 
 juce_add_plugin(WebGain
     COMPANY_NAME "bytewise"

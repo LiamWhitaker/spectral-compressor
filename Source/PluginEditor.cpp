@@ -47,5 +47,10 @@ std::optional<WebGainEditor::Resource> WebGainEditor::getResource (const juce::S
         return Resource { toBytes (BinaryData::juce_frontend_js, BinaryData::juce_frontend_jsSize),
                           "text/javascript" };
 
+    if (path == "/check_native_interop.js")
+        return Resource { toBytes (BinaryData::check_native_interop_js,
+                                   BinaryData::check_native_interop_jsSize),
+                          "text/javascript" };
+
     return std::nullopt;
 }
