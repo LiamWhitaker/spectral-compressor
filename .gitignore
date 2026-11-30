@@ -27,6 +27,8 @@ CMakeUserPresets.json
 # Node
 node_modules/
 dist/
+# Copied from JUCE by CMake at configure time
+ui/juce/
 
 # OS
 Thumbs.db

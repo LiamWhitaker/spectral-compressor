@@ -33,7 +33,16 @@ public:
     // Parameters live here. The editor attaches to them by ID.
     juce::AudioProcessorValueTreeState apvts;
 
+    // Output level metering. The audio thread records the loudest sample it has seen;
+    // the UI timer calls this to read that peak (linear, 0..1+) and reset it.
+    // channel: 0 = left, 1 = right. Lock-free, safe to call from any thread.
+    float getAndResetPeak (int channel) noexcept { return peaks[(size_t) channel].exchange (0.0f); }
+
 private:
+    std::array<std::atomic<float>, 2> peaks { { { 0.0f }, { 0.0f } } };
+
+    static void raisePeak (std::atomic<float>& peak, float value) noexcept;
+
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     std::atomic<float>* gainDbParam = nullptr;

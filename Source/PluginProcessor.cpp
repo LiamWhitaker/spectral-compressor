@@ -57,6 +57,25 @@ void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         for (int ch = 0; ch < numChannels; ++ch)
             buffer.getWritePointer (ch)[i] *= g;
     }
+
+    // Meter the output. A mono track feeds both bars.
+    if (numChannels > 0)
+    {
+        const float left  = buffer.getMagnitude (0, 0, numSamples);
+        const float right = numChannels > 1 ? buffer.getMagnitude (1, 0, numSamples) : left;
+        raisePeak (peaks[0], left);
+        raisePeak (peaks[1], right);
+    }
+}
+
+// Keep the largest value seen since the UI last read it (atomic "max"), so a short
+// peak between two UI updates isn't lost. Lock-free, so fine on the audio thread.
+void WebGainProcessor::raisePeak (std::atomic<float>& peak, float value) noexcept
+{
+    float current = peak.load (std::memory_order_relaxed);
+    while (value > current && ! peak.compare_exchange_weak (current, value, std::memory_order_relaxed))
+    {
+    }
 }
 
 juce::AudioProcessorEditor* WebGainProcessor::createEditor()

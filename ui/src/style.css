@@ -1,0 +1,54 @@
+:root {
+	color-scheme: dark;
+}
+html,
+body {
+	margin: 0;
+	height: 100%;
+}
+body {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 20px;
+	background: #161844;
+	/* background: #16181d; */
+	color: #e8e9ec;
+	font-family: system-ui, sans-serif;
+	user-select: none;
+}
+h1 {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+	letter-spacing: 0.15em;
+	text-transform: uppercase;
+	color: #8b90a0;
+}
+#readout {
+	font-size: 42px;
+	font-variant-numeric: tabular-nums;
+}
+input[type="range"] {
+	width: 280px;
+	accent-color: #5b8cff;
+}
+#keys {
+	position: fixed;
+	right: 12px;
+	bottom: 12px;
+	padding: 6px 12px;
+	border-radius: 6px;
+	cursor: pointer;
+	font:
+		12px system-ui,
+		sans-serif;
+	color: #8b90a0;
+	background: transparent;
+	border: 1px solid #2c303a;
+}
+#keys.on {
+	color: #e8e9ec;
+	border-color: #5b8cff;
+}

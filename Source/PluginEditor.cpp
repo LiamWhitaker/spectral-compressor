@@ -1,6 +1,10 @@
 #include "PluginEditor.h"
 #include <BinaryData.h>
 
+#if JUCE_WINDOWS
+ #include <windows.h>
+#endif
+
 namespace
 {
     std::vector<std::byte> toBytes (const char* data, int size)
@@ -10,29 +14,123 @@ namespace
     }
 }
 
+// Set by CMake (-DWEBGAIN_DEV_SERVER=ON, i.e. deploy.ps1 -Dev). Dev builds load the page from
+// the Vite dev server for hot reload; normal builds serve the UI embedded in the binary.
+#ifndef WEBGAIN_DEV_SERVER
+ #define WEBGAIN_DEV_SERVER 0
+#endif
+static const juce::String kDevServerUrl { "http://localhost:5173" };
+
 WebGainEditor::WebGainEditor (WebGainProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p),
-      webView (juce::WebBrowserComponent::Options{}
-                   .withBackend (juce::WebBrowserComponent::Options::Backend::webview2)
-                   .withWinWebView2Options (
-                       juce::WebBrowserComponent::Options::WinWebView2{}
-                           .withUserDataFolder (juce::File::getSpecialLocation (
-                               juce::File::SpecialLocationType::tempDirectory)))
-                   .withNativeIntegrationEnabled()
-                   .withOptionsFrom (gainRelay)
-                   .withResourceProvider ([this] (const auto& url) { return getResource (url); })),
+      webView (createWebOptions()),
       gainAttachment (*p.apvts.getParameter ("gain"), gainRelay, nullptr)
 {
     addAndMakeVisible (webView);
-    webView.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
 
-    setSize (400, 300);
+   #if WEBGAIN_DEV_SERVER
+    webView.goToURL (kDevServerUrl);
+   #else
+    webView.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
+   #endif
+
+    setSize (1280, 720);
+    startTimerHz (30);
+}
+
+WebGainEditor::~WebGainEditor()
+{
+    stopTimer();
+}
+
+void WebGainEditor::timerCallback()
+{
+    // Send linear peak levels; the page converts to dB and handles the smoothing/falloff.
+    auto* levels = new juce::DynamicObject();
+    levels->setProperty ("l", processor.getAndResetPeak (0));
+    levels->setProperty ("r", processor.getAndResetPeak (1));
+
+    // Does nothing while the plugin window is hidden.
+    webView.emitEventIfBrowserIsVisible ("levels", juce::var (levels));
+}
+
+juce::WebBrowserComponent::Options WebGainEditor::createWebOptions()
+{
+    using Options = juce::WebBrowserComponent::Options;
+
+    // In dev mode the page comes from another origin, which must be allowed to use our resources.
+    // (Don't allow external origins in release builds.)
+   #if WEBGAIN_DEV_SERVER
+    std::optional<juce::String> allowedOrigin = juce::URL (kDevServerUrl).getOrigin();
+   #else
+    std::optional<juce::String> allowedOrigin;
+   #endif
+
+    return Options{}
+        .withBackend (Options::Backend::webview2)
+        .withWinWebView2Options (
+            Options::WinWebView2{}
+                .withUserDataFolder (juce::File::getSpecialLocation (
+                    juce::File::SpecialLocationType::tempDirectory)))
+        .withNativeIntegrationEnabled()
+        .withOptionsFrom (gainRelay)
+        // JS calls this to hand a key press back to the host (see ui/src/main.js)
+        .withNativeFunction ("forwardKey",
+                             [this] (const juce::Array<juce::var>& args,
+                                     juce::WebBrowserComponent::NativeFunctionCompletion done)
+                             {
+                                 if (args.size() > 0)
+                                     forwardKeyToHost (args[0]);
+                                 done (juce::var());
+                             })
+        .withResourceProvider ([this] (const auto& url) { return getResource (url); },
+                               allowedOrigin);
 }
 
 void WebGainEditor::resized()
 {
     webView.setBounds (getLocalBounds());
+}
+
+// The web view owns keyboard focus, so the host never sees keystrokes typed while it's focused.
+// The page sends them here and we re-post them as native key messages to the host's window.
+void WebGainEditor::forwardKeyToHost (const juce::var& key)
+{
+   #if JUCE_WINDOWS
+    auto* peer = getPeer();
+    if (peer == nullptr)
+        return;
+
+    // Our window is embedded in the host's; walk up to the host's own window.
+    auto ourWindow = static_cast<HWND> (peer->getNativeHandle());
+    HWND hostWindow = ::GetAncestor (ourWindow, GA_ROOTOWNER);
+    if (hostWindow == nullptr)
+        return;
+
+    const bool isDown  = key["type"].toString() == "down";
+    const bool isRepeat = (bool) key["repeat"];
+    const bool isAlt   = (bool) key["alt"];
+    const auto vk      = (UINT) (int) key["keyCode"];
+    if (vk == 0)
+        return;
+
+    // Build the lParam Windows expects: repeat count, scan code, and a few flags.
+    LPARAM lParam = 1 | ((LPARAM) ::MapVirtualKeyW (vk, MAPVK_VK_TO_VSC) << 16);
+
+    const bool isExtended = (vk >= VK_PRIOR && vk <= VK_DELETE) || vk == VK_RCONTROL || vk == VK_RMENU;
+    if (isExtended)         lParam |= (LPARAM) 1 << 24;
+    if (isAlt)              lParam |= (LPARAM) 1 << 29;
+    if (isDown && isRepeat) lParam |= (LPARAM) 1 << 30;
+    if (! isDown)           lParam |= ((LPARAM) 1 << 30) | ((LPARAM) 1 << 31);
+
+    const UINT msg = isAlt ? (isDown ? WM_SYSKEYDOWN : WM_SYSKEYUP)
+                           : (isDown ? WM_KEYDOWN    : WM_KEYUP);
+
+    ::PostMessageW (hostWindow, msg, (WPARAM) vk, lParam);
+   #else
+    juce::ignoreUnused (key);
+   #endif
 }
 
 // Called by the web view whenever the page requests a file (html, js, ...).
@@ -43,14 +141,12 @@ std::optional<WebGainEditor::Resource> WebGainEditor::getResource (const juce::S
     if (path == "/index.html")
         return Resource { toBytes (BinaryData::index_html, BinaryData::index_htmlSize), "text/html" };
 
-    if (path == "/juce_frontend.js")
-        return Resource { toBytes (BinaryData::juce_frontend_js, BinaryData::juce_frontend_jsSize),
-                          "text/javascript" };
+    // Vite bundles everything (including JUCE's bridge) into these two files.
+    if (path == "/app.js")
+        return Resource { toBytes (BinaryData::app_js, BinaryData::app_jsSize), "text/javascript" };
 
-    if (path == "/check_native_interop.js")
-        return Resource { toBytes (BinaryData::check_native_interop_js,
-                                   BinaryData::check_native_interop_jsSize),
-                          "text/javascript" };
+    if (path == "/app.css")
+        return Resource { toBytes (BinaryData::app_css, BinaryData::app_cssSize), "text/css" };
 
     return std::nullopt;
 }

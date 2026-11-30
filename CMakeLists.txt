@@ -33,24 +33,49 @@ if(WIN32 AND NOT JUCE_WEBVIEW2_PACKAGE_LOCATION)
     set(JUCE_WEBVIEW2_PACKAGE_LOCATION ${WEBVIEW2_ROOT} CACHE PATH "" FORCE)
 endif()
 
-# JUCE ships the JS side of its C++<->web bridge. Copy it next to our UI files
-# so it gets embedded in the plugin and served to the web view.
-set(UI_GEN_DIR ${CMAKE_BINARY_DIR}/ui_gen)
-configure_file(
-    ${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/index.js
-    ${UI_GEN_DIR}/juce_frontend.js
-    COPYONLY)
-# index.js does `import "./check_native_interop.js"`, so that file must ship too.
-configure_file(
-    ${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/check_native_interop.js
-    ${UI_GEN_DIR}/check_native_interop.js
-    COPYONLY)
+# Dev mode: the plugin's web view loads the Vite dev server (hot reload) instead of the
+# embedded UI. Off by default; deploy.ps1 -Dev turns it on.
+option(WEBGAIN_DEV_SERVER "Load the UI from the Vite dev server (http://localhost:5173)" OFF)
 
-# Embed the UI files into the binary (exposed as BinaryData::index_html etc.)
+# --- UI (Vite) ---------------------------------------------------------------
+# JUCE ships the JS side of its C++<->web bridge. Copy it into the UI project so
+# Vite can import it (index.js also imports check_native_interop.js, so copy both).
+set(UI_DIR ${CMAKE_SOURCE_DIR}/ui)
+foreach(f index.js check_native_interop.js)
+    configure_file(
+        ${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/${f}
+        ${UI_DIR}/juce/${f}
+        COPYONLY)
+endforeach()
+
+# The embedded UI is Vite's build output. Make sure it exists so a fresh clone
+# configures; day-to-day, deploy.ps1 rebuilds it before each plugin build.
+find_program(NPM_EXECUTABLE NAMES npm.cmd npm)
+if(NOT EXISTS ${UI_DIR}/dist/index.html)
+    if(NOT NPM_EXECUTABLE)
+        message(FATAL_ERROR "npm not found. Install Node.js, or run `npm run build` in ui/ yourself.")
+    endif()
+    message(STATUS "Building UI with Vite")
+    if(NOT EXISTS ${UI_DIR}/node_modules)
+        execute_process(COMMAND ${NPM_EXECUTABLE} install
+            WORKING_DIRECTORY ${UI_DIR} RESULT_VARIABLE npm_result)
+        if(NOT npm_result EQUAL 0)
+            message(FATAL_ERROR "npm install failed")
+        endif()
+    endif()
+    execute_process(COMMAND ${NPM_EXECUTABLE} run build
+        WORKING_DIRECTORY ${UI_DIR} RESULT_VARIABLE npm_result)
+    if(NOT npm_result EQUAL 0)
+        message(FATAL_ERROR "npm run build failed")
+    endif()
+endif()
+
+# Embed the built UI into the binary (exposed as BinaryData::index_html, app_js, app_css).
+# Vite is configured to emit exactly these three file names.
 juce_add_binary_data(WebGainUI SOURCES
-    ui/index.html
-    ${UI_GEN_DIR}/juce_frontend.js
-    ${UI_GEN_DIR}/check_native_interop.js)
+    ui/dist/index.html
+    ui/dist/app.js
+    ui/dist/app.css)
 
 juce_add_plugin(WebGain
     COMPANY_NAME "bytewise"
@@ -67,6 +92,10 @@ target_sources(WebGain PRIVATE
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h)
+
+# Only PluginEditor.cpp reads this, so flipping it doesn't recompile all of JUCE.
+set_source_files_properties(Source/PluginEditor.cpp PROPERTIES
+    COMPILE_DEFINITIONS WEBGAIN_DEV_SERVER=$<BOOL:${WEBGAIN_DEV_SERVER}>)
 
 target_compile_definitions(WebGain PUBLIC
     JUCE_WEB_BROWSER=1
