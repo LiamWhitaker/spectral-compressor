@@ -1,0 +1,33 @@
+# CMake / JUCE build output (JUCE and WebView2 are re-downloaded on configure)
+build/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+
+# Visual Studio / VS Code
+.vs/
+*.user
+*.suo
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Compiled artifacts
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.vst3
+*.dll
+*.exe
+
+# Node
+node_modules/
+dist/
+
+# OS
+Thumbs.db
+.DS_Store
