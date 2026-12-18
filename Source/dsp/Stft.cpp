@@ -29,9 +29,13 @@ namespace spectral
         // Every output sample is the sum of fftSize / hopSize overlapping frames, each weighted
         // by window^2 (analysis x synthesis). For a Hann window at 75% overlap that sum is a
         // constant (1.5), so dividing by it makes the round trip exact.
+        windowSum          = 0.0f;
         float sumOfSquares = 0.0f;
         for (auto w : window)
+        {
+            windowSum += w;
             sumOfSquares += w * w;
+        }
         outputScale = (float) hopSize / sumOfSquares;
 
         input.setSize (maxChannels, fftSize);

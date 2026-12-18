@@ -63,6 +63,10 @@ namespace spectral
         int getNumBins() const noexcept { return fftSize / 2 + 1; }
         int getLatencySamples() const noexcept { return fftSize; }
 
+        // Sum of the analysis window. A sine of amplitude A on a bin centre shows up in that bin
+        // with magnitude A * getWindowSum() / 2, which is what level measurements calibrate by.
+        float getWindowSum() const noexcept { return windowSum; }
+
         // Processes one block. main is processed in place (up to maxChannels channels) and comes
         // out delayed by getLatencySamples(). key is the sidechain: any number of channels,
         // including none. Both must have the same number of samples.
@@ -83,6 +87,7 @@ namespace spectral
 
         std::vector<float> window;
         float outputScale = 1.0f; // undoes the gain of overlapping windows
+        float windowSum   = 0.0f;
 
         juce::AudioBuffer<float> input;  // circular: last fftSize input samples per channel
         juce::AudioBuffer<float> output; // circular: overlap-add accumulator per channel
