@@ -22,7 +22,8 @@ export function createHost(): Host {
   if (!backend) throw new Error("createHost() called outside the plugin (no window.__JUCE__)");
 
   // --- Meters ---------------------------------------------------------------
-  // C++ sends one "levels" event ~30x/sec: { input: {l, r}, output: {l, r} } (linear peaks).
+  // C++ sends one "levels" event ~30x/sec: { input, output, sidechain }, each {l, r} (linear
+  // peaks).
   // We fan it out to whoever subscribed to each source.
   const levelListeners = new Map<MeterSource, Set<(peaks: StereoPeaks) => void>>();
 

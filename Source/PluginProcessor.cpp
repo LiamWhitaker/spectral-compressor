@@ -4,7 +4,10 @@
 WebGainProcessor::WebGainProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                          // The second input bus is the sidechain: the signal (e.g. a vocal)
+                          // whose spectrum decides where the main input gets ducked.
+                          .withInput ("Sidechain", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "STATE", createLayout())
 {
     gainDbParam = apvts.getRawParameterValue ("gain");
@@ -33,9 +36,21 @@ void WebGainProcessor::prepareToPlay (double sampleRate, int)
 
 bool WebGainProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
+    const auto mono   = juce::AudioChannelSet::mono();
+    const auto stereo = juce::AudioChannelSet::stereo();
+
+    // Main bus: mono or stereo, same layout in and out.
     const auto& out = layouts.getMainOutputChannelSet();
-    return (out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo())
-           && out == layouts.getMainInputChannelSet();
+    if ((out != mono && out != stereo) || out != layouts.getMainInputChannelSet())
+        return false;
+
+    // Sidechain: mono, stereo, or switched off (the plugin then passes audio through).
+    if (layouts.inputBuses.size() > 1)
+    {
+        const auto& sidechain = layouts.getChannelSet (true, 1);
+        return sidechain.isDisabled() || sidechain == mono || sidechain == stereo;
+    }
+    return true;
 }
 
 void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -43,24 +58,29 @@ void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     juce::ScopedNoDenormals noDenormals;
 
     // Real-time thread: no allocation, no locks, no I/O in here.
-    for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
-        buffer.clear (ch, 0, buffer.getNumSamples());
+
+    // The host's buffer holds every bus's channels side by side: main first, then the
+    // sidechain. Split it into views of each bus. (These don't copy or allocate.)
+    // A switched-off sidechain gives a view with no channels.
+    auto mainBus      = getBusBuffer (buffer, true, 0);
+    auto sidechainBus = getBusBuffer (buffer, true, 1);
 
     smoothedGain.setTargetValue (juce::Decibels::decibelsToGain (gainDbParam->load()));
 
-    const int numSamples  = buffer.getNumSamples();
-    const int numChannels = buffer.getNumChannels();
+    const int numSamples  = mainBus.getNumSamples();
+    const int numChannels = mainBus.getNumChannels();
 
-    recordPeaks (Meter::input, buffer); // before the gain is applied
+    recordPeaks (Meter::sidechain, sidechainBus);
+    recordPeaks (Meter::input, mainBus); // before the gain is applied
 
     for (int i = 0; i < numSamples; ++i)
     {
         const float g = smoothedGain.getNextValue();
         for (int ch = 0; ch < numChannels; ++ch)
-            buffer.getWritePointer (ch)[i] *= g;
+            mainBus.getWritePointer (ch)[i] *= g;
     }
 
-    recordPeaks (Meter::output, buffer); // after
+    recordPeaks (Meter::output, mainBus); // after
 }
 
 // Record the loudest sample per channel. A mono track feeds both sides.
