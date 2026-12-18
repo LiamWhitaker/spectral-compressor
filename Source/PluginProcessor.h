@@ -36,7 +36,11 @@ public:
     // Level metering. The audio thread records the loudest sample it has seen at each metering
     // point; the UI timer calls getAndResetPeak to read that peak (linear, 0..1+) and reset it.
     // channel: 0 = left, 1 = right. Lock-free, safe to call from any thread.
-    enum class Meter { input = 0, output = 1 };
+    enum class Meter
+    {
+        input  = 0,
+        output = 1
+    };
 
     float getAndResetPeak (Meter meter, int channel) noexcept
     {
