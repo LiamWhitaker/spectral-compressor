@@ -46,3 +46,6 @@ PPIndentWidth: 1
 MaxEmptyLinesToKeep: 1
 FixNamespaceComments: false
 ReflowComments: false
+
+# Wrap parameters rather than putting a return type on its own line.
+PenaltyReturnTypeOnItsOwnLine: 1000
