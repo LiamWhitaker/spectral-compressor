@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dsp/SpectralDucker.h"
 #include "dsp/Stft.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -63,11 +64,19 @@ private:
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
-    // Spectral processing of the main bus. For now it has no frame handler, so it only delays
-    // the audio by its latency; the ducking will plug in here.
+    // Spectral processing of the main bus: the STFT cuts it into frames, the ducker turns each
+    // frame down band by band according to the sidechain.
     spectral::Stft stft;
+    spectral::SpectralDucker ducker;
+    spectral::SpectralDucker::Parameters readDuckerParameters() const noexcept;
 
-    std::atomic<float>* gainDbParam = nullptr;
+    std::atomic<float>* gainDbParam       = nullptr;
+    std::atomic<float>* thresholdDbParam  = nullptr;
+    std::atomic<float>* ratioParam        = nullptr;
+    std::atomic<float>* attackMsParam     = nullptr;
+    std::atomic<float>* releaseMsParam    = nullptr;
+    std::atomic<float>* scHighpassHzParam = nullptr;
+    std::atomic<float>* scLowpassHzParam  = nullptr;
     juce::SmoothedValue<float> smoothedGain;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WebGainProcessor)
