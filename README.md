@@ -4,16 +4,26 @@
 
 A VST3 audio plugin with a web-based UI, built with **JUCE 8** (C++17) and **TypeScript**.
 
-> **Status: early development.** The plugin is currently a gain stage with input/output level
-> metering. That foundation (the audio engine, the C++ ↔ web UI bridge, the build and dev
-> tooling) is what the spectral compressor will be built on. See the [roadmap](#roadmap).
+> **Status: early development.** The plugin takes a sidechain input and runs the audio through
+> its STFT engine, but doesn't duck anything yet: for now it's a gain stage with level meters.
+> The per-band ducking is next. See the [roadmap](#roadmap).
+>
+> **What it will do:** put it on a backing track and feed a vocal into its sidechain. Each
+> frequency band of the backing track is compressed according to how loud the vocal is in that
+> same band, clearing space exactly where the vocal sits.
 
 <!-- TODO: screenshot / GIF of the plugin running in a DAW -->
 
 ## Features (so far)
 
-- **Smoothed gain** from -60 dB to +12 dB, automatable from the DAW.
-- **Stereo input/output peak meters**, fed from the audio thread without locks or allocations.
+- **Sidechain input** (mono or stereo, or switched off) with its own level meter.
+- **STFT engine**: overlap-add analysis/resynthesis (Hann window, 75% overlap, 1024 points at
+  44.1/48 kHz, scaled with the sample rate). Its latency (one FFT frame, ~21 ms) is reported to
+  the host for delay compensation, and bypass is delayed by the same amount so the track stays
+  in time.
+- **Smoothed output gain** from -60 dB to +12 dB, automatable from the DAW.
+- **Stereo peak meters** for input, output and sidechain, fed from the audio thread without
+  locks or allocations.
 - **Web UI** built with Vite + TypeScript, rendered inside the plugin by JUCE's
   `WebBrowserComponent` (WebView2 on Windows) and embedded in the binary.
 - **Hot-reload UI development**: a dev build of the plugin loads the Vite dev server, so UI
@@ -76,9 +86,10 @@ JUCE and the WebView2 SDK are downloaded automatically on the first configure.
 # Build the UI and plugin, then copy the VST3 to your plugin folder
 .\scripts\deploy.ps1
 
-# Or build only, with CMake presets
+# Or build only, with CMake presets, and run the C++ unit tests (Catch2)
 cmake --preset vs2022
 cmake --build --preset release
+ctest --preset release
 ```
 
 `deploy.ps1` copies the VST3 to `-Dest`, otherwise to the folder in the `WEBGAIN_DEPLOY_DIR`
@@ -97,22 +108,24 @@ npm run lint       # Biome: lint + formatting check
 npm run format     # Biome: apply fixes and formatting
 ```
 
+To see UI changes live inside a DAW, keep `npm run dev` running and deploy a dev build once
+with `.\scripts\deploy.ps1 -Dev`.
+
 ### Code style
 
 - **C++** is formatted with clang-format ([`.clang-format`](.clang-format), close to the JUCE
   style). Visual Studio includes clang-format, or run
-  `clang-format -i Source/*.cpp Source/*.h`.
+  `git ls-files '*.cpp' '*.h' | xargs clang-format -i`.
 - **TypeScript and CSS** are linted and formatted with [Biome](https://biomejs.dev)
   ([`ui/biome.json`](ui/biome.json)).
 - CI fails if either formatter would change anything.
-
-To see UI changes live inside a DAW, keep `npm run dev` running and deploy a dev build once
-with `.\scripts\deploy.ps1 -Dev`.
 
 ## Project layout
 
 ```
 Source/            C++ plugin: audio processor and web-view editor
+Source/dsp/        DSP building blocks, independent of the plugin (STFT engine)
+tests/             C++ unit tests (Catch2)
 ui/src/bridge/     The Host contract, the real JUCE bridge and the mock host
 ui/src/components/ UI components (gain control, level meter, key toggle)
 ui/src/model/      Pure logic: dB conversion, meter ballistics
@@ -122,9 +135,12 @@ scripts/           Build and deploy script
 
 ## Roadmap
 
-- [ ] Continuous integration: UI checks, Windows/macOS builds, [pluginval](https://github.com/Tracktion/pluginval)
-- [ ] STFT analysis/resynthesis engine, with latency reported to the host
-- [ ] Per-band level detection and gain reduction
+- [x] Continuous integration: UI checks, Windows build, [pluginval](https://github.com/Tracktion/pluginval), unit tests
+- [x] Sidechain input
+- [x] STFT analysis/resynthesis engine, with latency reported to the host
+- [ ] Per-band ducking: log-spaced bands, threshold, ratio, attack, release, sidechain
+      high-pass/low-pass
+- [ ] FFT size options
 - [ ] Spectrum and gain-reduction display in the UI
 - [ ] Presets and state handling
 - [ ] macOS support

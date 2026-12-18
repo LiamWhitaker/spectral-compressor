@@ -43,7 +43,7 @@ jobs:
 
       # Pinned to the same major version Visual Studio 2022 ships, so local formatting matches CI.
       - name: clang-format
-        run: pipx run --spec clang-format==17.0.6 clang-format --dry-run --Werror Source/*.cpp Source/*.h
+        run: git ls-files '*.cpp' '*.h' | xargs pipx run --spec clang-format==17.0.6 clang-format --dry-run --Werror
 
   plugin-windows:
     name: Plugin (Windows build + pluginval)
@@ -81,6 +81,9 @@ jobs:
 
       - name: Build
         run: cmake --build --preset ci --parallel
+
+      - name: Unit tests
+        run: ctest --preset ci
 
       # pluginval (https://github.com/Tracktion/pluginval) loads the plugin like a host would
       # and stress-tests it: parameters, state save/restore, processing at different sample
