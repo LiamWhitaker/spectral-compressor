@@ -19,10 +19,11 @@ if (!app) throw new Error('index.html is missing <div id="app">');
 const gain = host.parameter("gain"); // matches WebSliderRelay { "gain" } in PluginEditor.h
 createGainControl({ parent: app, parameter: gain, label: "Gain", unit: "dB" });
 
-// Two instances of the same meter component, each watching a different signal.
+// Several instances of the same meter component, each watching a different signal.
 // The range is a function because the real range arrives from C++ shortly after startup.
 const meterRange = () => gain.range;
 createLevelMeter({ parent: app, host, source: "input", label: "In", range: meterRange });
 createLevelMeter({ parent: app, host, source: "output", label: "Out", range: meterRange });
+createLevelMeter({ parent: app, host, source: "sidechain", label: "Sidechain", range: meterRange });
 
 createKeysToggle({ parent: document.body, keys: createKeyPassthrough({ host }) });

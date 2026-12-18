@@ -38,8 +38,10 @@ public:
     // channel: 0 = left, 1 = right. Lock-free, safe to call from any thread.
     enum class Meter
     {
-        input  = 0,
-        output = 1
+        input     = 0, // main input, before processing
+        output    = 1, // main output, after processing
+        sidechain = 2, // the sidechain (key) input that drives the ducking
+        count
     };
 
     float getAndResetPeak (Meter meter, int channel) noexcept
@@ -50,7 +52,8 @@ public:
 private:
     static size_t peakIndex (Meter meter, int channel) noexcept { return (size_t) meter * 2 + (size_t) channel; }
 
-    std::array<std::atomic<float>, 4> peaks { { { 0.0f }, { 0.0f }, { 0.0f }, { 0.0f } } };
+    // Value-initialised, so every peak starts at 0.
+    std::array<std::atomic<float>, (size_t) Meter::count * 2> peaks {};
 
     void recordPeaks (Meter meter, const juce::AudioBuffer<float>& buffer) noexcept;
     static void raisePeak (std::atomic<float>& peak, float value) noexcept;

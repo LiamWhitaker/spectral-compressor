@@ -54,7 +54,8 @@ export function createMockHost(): Host {
     return p;
   }
 
-  // Fake audio: a wobbling input level, and an output that is the input times the gain.
+  // Fake audio: a wobbling input level, an output that is the input times the gain, and a
+  // sidechain that comes and goes like a vocal.
   const levelListeners = new Map<MeterSource, Set<(peaks: StereoPeaks) => void>>();
   setInterval(() => {
     const t = performance.now() / 1000;
@@ -63,7 +64,11 @@ export function createMockHost(): Host {
 
     const input: StereoPeaks = { l: base, r: base * 0.85 };
     const output: StereoPeaks = { l: input.l * gain, r: input.r * gain };
-    const payload: LevelsPayload = { input, output };
+    // A "vocal" on the sidechain: 2-second phrases separated by 1-second gaps.
+    const singing = t % 3 < 2;
+    const voice = singing ? 0.5 + 0.3 * Math.abs(Math.sin(t * 9)) : 0;
+    const sidechain: StereoPeaks = { l: voice, r: voice };
+    const payload: LevelsPayload = { input, output, sidechain };
 
     for (const [source, callbacks] of levelListeners)
       for (const callback of callbacks) callback(payload[source]);

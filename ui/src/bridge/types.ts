@@ -9,7 +9,7 @@ export type Unsubscribe = () => void;
 export type ParameterName = "gain";
 
 /** Metering points the plugin publishes. Must match the keys sent by timerCallback in PluginEditor.cpp. */
-export type MeterSource = "input" | "output";
+export type MeterSource = "input" | "output" | "sidechain";
 
 export interface Range {
   min: number;

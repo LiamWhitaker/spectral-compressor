@@ -46,7 +46,8 @@ WebGainEditor::~WebGainEditor()
 
 void WebGainEditor::timerCallback()
 {
-    // Send linear peak levels, keyed by metering point: { input: {l, r}, output: {l, r} }.
+    // Send linear peak levels, keyed by metering point:
+    // { input: {l, r}, output: {l, r}, sidechain: {l, r} }.
     // The page converts to dB and handles the smoothing/falloff.
     auto peaksFor = [this] (WebGainProcessor::Meter meter)
     {
@@ -59,6 +60,7 @@ void WebGainEditor::timerCallback()
     auto* levels = new juce::DynamicObject();
     levels->setProperty ("input", peaksFor (WebGainProcessor::Meter::input));
     levels->setProperty ("output", peaksFor (WebGainProcessor::Meter::output));
+    levels->setProperty ("sidechain", peaksFor (WebGainProcessor::Meter::sidechain));
 
     // Does nothing while the plugin window is hidden.
     webView.emitEventIfBrowserIsVisible ("levels", juce::var (levels));
