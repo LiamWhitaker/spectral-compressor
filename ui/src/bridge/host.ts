@@ -8,6 +8,7 @@ import type {
   MeterSource,
   Parameter,
   ParameterName,
+  SpectrumPayload,
   StereoPeaks,
   Unsubscribe,
 } from "./types";
@@ -40,6 +41,18 @@ export function createHost(): Host {
     levelListeners.set(source, callbacks);
     callbacks.add(callback);
     return () => void callbacks.delete(callback);
+  }
+
+  // --- Spectrum -------------------------------------------------------------
+  // C++ sends one "spectrum" event ~30x/sec with per-band levels (see SpectrumPayload).
+  const spectrumListeners = new Set<(spectrum: SpectrumPayload) => void>();
+  backend.addEventListener("spectrum", (payload) => {
+    for (const callback of spectrumListeners) callback(payload as SpectrumPayload);
+  });
+
+  function onSpectrum(callback: (spectrum: SpectrumPayload) => void): Unsubscribe {
+    spectrumListeners.add(callback);
+    return () => void spectrumListeners.delete(callback);
   }
 
   // --- Parameters -----------------------------------------------------------
@@ -76,6 +89,7 @@ export function createHost(): Host {
   return {
     parameter,
     onLevels,
+    onSpectrum,
     forwardKey: (key) => void forwardKeyNative(key),
   };
 }

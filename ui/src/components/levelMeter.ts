@@ -15,6 +15,7 @@ import "./levelMeter.css";
 import type { Host, MeterSource, Range } from "../bridge/types";
 import { dbToFraction } from "../model/decibels";
 import { createMeterModel } from "../model/meterModel";
+import { setUpCanvas } from "./canvas";
 
 const WIDTH = 280; // CSS pixels
 const BAR_H = 12;
@@ -56,15 +57,7 @@ export function createLevelMeter({ parent, host, source, label, range }: LevelMe
   root.append(title, canvas);
   parent.append(root);
 
-  // The canvas has its own pixel grid. Match the screen's real resolution (HiDPI), then scale
-  // the drawing context so we can keep thinking in CSS pixels.
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = WIDTH * dpr;
-  canvas.height = HEIGHT * dpr;
-  canvas.style.width = `${WIDTH}px`;
-  canvas.style.height = `${HEIGHT}px`;
-  const ctx = get2dContext(canvas);
-  ctx.scale(dpr, dpr);
+  const ctx = setUpCanvas(canvas, WIDTH, HEIGHT);
 
   // --- Data in ---
   const unsubscribe = host.onLevels(source, ({ l, r }) => model.push([l, r], performance.now()));
@@ -149,11 +142,4 @@ export function createLevelMeter({ parent, host, source, label, range }: LevelMe
       root.remove();
     },
   };
-}
-
-// Returns a non-null context, so the drawing code doesn't need a null check on every call.
-function get2dContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2D context unavailable");
-  return ctx;
 }

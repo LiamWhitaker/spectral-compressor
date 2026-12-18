@@ -8,6 +8,7 @@ import type { Host, ParameterName } from "./bridge/types";
 import { createKeysToggle } from "./components/keysToggle";
 import { createLevelMeter } from "./components/levelMeter";
 import { createParameterSlider } from "./components/parameterSlider";
+import { createSpectrumView } from "./components/spectrumView";
 import { createKeyPassthrough } from "./services/keyPassthrough";
 
 // Inside the plugin we talk to the real C++ side; in a plain browser tab, to a fake one.
@@ -18,7 +19,7 @@ if (!app) throw new Error('index.html is missing <div id="app">');
 const page: HTMLElement = app; // non-null from here on, also inside functions
 
 // A titled row of controls.
-function section(title: string): HTMLElement {
+function section(title: string, parent: HTMLElement = page): HTMLElement {
   const root = document.createElement("section");
   root.className = "section";
   const heading = document.createElement("h2");
@@ -27,12 +28,20 @@ function section(title: string): HTMLElement {
   const body = document.createElement("div");
   body.className = "section__body";
   root.append(heading, body);
-  page.append(root);
+  parent.append(root);
   return body;
 }
 
+// What the compressor is doing, band by band.
+createSpectrumView({ parent: page, host });
+
+// The controls, in three groups side by side.
 // Parameter names match the parameter IDs in createLayout() in PluginProcessor.cpp.
-const compressor = section("Compressor");
+const controls = document.createElement("div");
+controls.className = "section-row";
+page.append(controls);
+
+const compressor = section("Compressor", controls);
 const slider = (
   parent: HTMLElement,
   name: ParameterName,
@@ -46,11 +55,11 @@ slider(compressor, "ratio", "Ratio", ": 1");
 slider(compressor, "attack", "Attack", "ms", 0);
 slider(compressor, "release", "Release", "ms", 0);
 
-const sidechainFilter = section("Sidechain range");
+const sidechainFilter = section("Sidechain range", controls);
 slider(sidechainFilter, "scHighpass", "High-pass", "Hz", 0);
 slider(sidechainFilter, "scLowpass", "Low-pass", "Hz", 0);
 
-const output = section("Output");
+const output = section("Output", controls);
 slider(output, "gain", "Gain", "dB");
 
 // Several instances of the same meter component, each watching a different signal.

@@ -90,6 +90,30 @@ void WebGainEditor::timerCallback()
 
     // Does nothing while the plugin window is hidden.
     webView.emitEventIfBrowserIsVisible ("levels", juce::var (levels));
+
+    // Per-band levels in dB for the spectrum display:
+    // { centres: [Hz...], input: [dB...], output: [dB...], sidechain: [dB...] }, one entry per band.
+    // The band centres go with every update, so a freshly (re)loaded page never misses them.
+    auto& tap        = processor.getSpectrumTap();
+    const int nBands = tap.numBands();
+    auto readSignal  = [&tap, nBands] (spectral::SpectrumTap::Signal signal)
+    {
+        juce::Array<juce::var> values;
+        values.ensureStorageAllocated (nBands);
+        for (int b = 0; b < nBands; ++b)
+            values.add (tap.readAndReset (signal, b));
+        return values;
+    };
+    juce::Array<juce::var> centres;
+    for (int b = 0; b < nBands; ++b)
+        centres.add (tap.centreHz (b));
+
+    auto* spectrum = new juce::DynamicObject();
+    spectrum->setProperty ("centres", centres);
+    spectrum->setProperty ("input", readSignal (spectral::SpectrumTap::input));
+    spectrum->setProperty ("output", readSignal (spectral::SpectrumTap::output));
+    spectrum->setProperty ("sidechain", readSignal (spectral::SpectrumTap::sidechain));
+    webView.emitEventIfBrowserIsVisible ("spectrum", juce::var (spectrum));
 }
 
 juce::WebBrowserComponent::Options WebGainEditor::createWebOptions()

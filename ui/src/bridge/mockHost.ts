@@ -1,13 +1,14 @@
 // A stand-in for the real host (host.ts) implementing the same `Host` interface, used when the
 // page is opened in a normal browser tab (e.g. http://localhost:5173 in Chrome) instead of
-// inside the plugin. It lets you work on the UI without Ableton: the gain slider works, and the
-// meters show fake audio that follows the gain.
+// inside the plugin. It lets you work on the UI without Ableton: the sliders work, and the
+// meters and spectrum show fake audio that follows them.
 import type {
   Host,
   LevelsPayload,
   MeterSource,
   Parameter,
   ParameterName,
+  SpectrumPayload,
   StereoPeaks,
   Unsubscribe,
 } from "./types";
@@ -89,9 +90,65 @@ export function createMockHost(): Host {
     return () => void callbacks.delete(callback);
   }
 
+  // Fake spectrum: a music-like input, a "vocal" sidechain with formant humps that comes and
+  // goes in phrases, and an output ducked using the real threshold/ratio/sidechain-range
+  // sliders, so the display reacts to the controls just like in the plugin.
+  const spectrumListeners = new Set<(spectrum: SpectrumPayload) => void>();
+  const centres = mockBandCentres();
+  setInterval(() => {
+    const t = performance.now() / 1000;
+    const singing = t % 3 < 2;
+    const threshold = parameter("threshold").value;
+    const slope = 1 - 1 / parameter("ratio").value;
+    const highpass = parameter("scHighpass").value;
+    const lowpass = parameter("scLowpass").value;
+
+    const input = centres.map((hz, i) => {
+      const tilt = -3.5 * Math.log2(hz / 100); // quieter towards the treble
+      const flutter = 3 * Math.sin(t * 5 + i * 1.7) * Math.sin(t * 1.3 + i * 0.4);
+      return -32 + tilt + flutter;
+    });
+    const sidechain = centres.map((hz) => {
+      if (!singing) return -110;
+      // Humps (in octaves) around a fundamental and three formants.
+      const hump = (centre: number, width: number, level: number) =>
+        level - 12 * (Math.log2(hz / centre) / width) ** 2;
+      const wobble = 2 * Math.sin(t * 7);
+      return Math.max(
+        -110,
+        hump(250, 0.5, -24 + wobble),
+        hump(700, 0.4, -30 + wobble),
+        hump(1200, 0.4, -33),
+        hump(2600, 0.5, -38),
+      );
+    });
+    const output = input.map((db, i) => {
+      const hz = centres[i] ?? 0;
+      const key = sidechain[i] ?? -110;
+      const inRange = hz >= highpass && hz <= lowpass;
+      return db - (inRange ? Math.max(0, key - threshold) * slope : 0);
+    });
+
+    const payload: SpectrumPayload = { centres, input, output, sidechain };
+    for (const callback of spectrumListeners) callback(payload);
+  }, 1000 / 30);
+
+  function onSpectrum(callback: (spectrum: SpectrumPayload) => void): Unsubscribe {
+    spectrumListeners.add(callback);
+    return () => void spectrumListeners.delete(callback);
+  }
+
   return {
     parameter,
     onLevels,
+    onSpectrum,
     forwardKey: (key) => console.debug("[mock host] forwardKey", key),
   };
+}
+
+// Roughly what the plugin uses at 48 kHz: 1/6-octave bands, the lowest ones merged.
+function mockBandCentres(): number[] {
+  const centres: number[] = [];
+  for (let hz = 70; hz < 22000; hz *= 2 ** (1 / 6)) centres.push(hz);
+  return centres;
 }

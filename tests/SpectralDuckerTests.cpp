@@ -293,3 +293,56 @@ TEST_CASE ("Through the STFT, a sine on the sidechain ducks only its own region"
     CHECK (ducker.gainReductionDb (bandAtHz (200.0f)) < 0.01f);
     CHECK (ducker.gainReductionDb (bandAtHz (5000.0f)) < 0.01f);
 }
+
+TEST_CASE ("The spectrum tap keeps the loudest value since the last read", "[tap]")
+{
+    spectral::SpectrumTap tap;
+    BandLayout layout;
+    layout.build (513, (float) (kSampleRate / 1024));
+    tap.setLayout (layout);
+
+    REQUIRE (tap.numBands() == layout.numBands());
+    CHECK (tap.centreHz (3) == layout.bands()[3].centreHz);
+
+    tap.record (3, -40.0f, -50.0f, -30.0f);
+    tap.record (3, -20.0f, -60.0f, -35.0f);
+
+    CHECK (tap.readAndReset (spectral::SpectrumTap::input, 3) == -20.0f);
+    CHECK (tap.readAndReset (spectral::SpectrumTap::output, 3) == -50.0f);
+    CHECK (tap.readAndReset (spectral::SpectrumTap::sidechain, 3) == -30.0f);
+
+    // Read again with nothing new recorded: back to the floor.
+    CHECK (tap.readAndReset (spectral::SpectrumTap::input, 3) == spectral::SpectrumTap::floorDb);
+}
+
+TEST_CASE ("The ducker reports input, output and sidechain levels per band", "[tap][ducker]")
+{
+    spectral::SpectrumTap tap;
+    Fixture f;
+    f.ducker.setTap (&tap);
+    f.ducker.prepare (f.stft, kSampleRate); // tells the tap the layout
+    f.ducker.setParameters (Fixture::params (-40.0f, 2.0f));
+
+    REQUIRE (tap.numBands() == f.ducker.layout().numBands());
+
+    const int keyed = f.bandContaining (1000.0f);
+    const int other = f.bandContaining (5000.0f);
+    f.setKeyBand (keyed, -20.0f);
+    f.run (200);
+
+    // Discard what accumulated while the gain reduction was settling, then measure one frame.
+    for (int b = 0; b < tap.numBands(); ++b)
+        for (auto s : { spectral::SpectrumTap::input, spectral::SpectrumTap::output, spectral::SpectrumTap::sidechain })
+            tap.readAndReset (s, b);
+    f.run (1);
+
+    using T              = spectral::SpectrumTap;
+    const float keyedIn  = tap.readAndReset (T::input, keyed);
+    const float keyedOut = tap.readAndReset (T::output, keyed);
+    const float otherIn  = tap.readAndReset (T::input, other);
+    const float otherOut = tap.readAndReset (T::output, other);
+
+    CHECK_THAT (tap.readAndReset (T::sidechain, keyed), WithinAbs (-20.0, 0.01));
+    CHECK (keyedOut < keyedIn - 5.0f);                // ducked here...
+    CHECK_THAT (otherOut, WithinAbs (otherIn, 1e-4)); // ...not here
+}

@@ -53,7 +53,13 @@ public:
         return peaks[peakIndex (meter, channel)].exchange (0.0f);
     }
 
+    // Per-band input/output/sidechain levels for the spectrum display. Safe to read from the
+    // UI thread at any time.
+    spectral::SpectrumTap& getSpectrumTap() noexcept { return spectrumTap; }
+
 private:
+    spectral::SpectrumTap spectrumTap;
+
     static size_t peakIndex (Meter meter, int channel) noexcept { return (size_t) meter * 2 + (size_t) channel; }
 
     // Value-initialised, so every peak starts at 0.

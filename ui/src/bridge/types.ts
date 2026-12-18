@@ -48,6 +48,22 @@ export interface StereoPeaks {
 /** The "levels" event C++ sends ~30 times a second. */
 export type LevelsPayload = Record<MeterSource, StereoPeaks>;
 
+/**
+ * The "spectrum" event C++ sends ~30 times a second (timerCallback in PluginEditor.cpp): one
+ * entry per frequency band, lowest band first. Levels are in dB, measured as average power per
+ * FFT bin (a full-scale sine reads 0 dB), each the loudest since the previous event.
+ */
+export interface SpectrumPayload {
+  /** Centre frequency of each band, in Hz. The bands are log-spaced. */
+  centres: number[];
+  /** The main signal before ducking. */
+  input: number[];
+  /** The main signal after ducking. */
+  output: number[];
+  /** The sidechain (key) that drives the ducking. */
+  sidechain: number[];
+}
+
 /** A key press to hand back to the DAW. keyCode matches Windows virtual-key codes (Space = 32). */
 export interface KeyMessage {
   type: "down" | "up";
@@ -60,5 +76,6 @@ export interface KeyMessage {
 export interface Host {
   parameter(name: ParameterName): Parameter;
   onLevels(source: MeterSource, callback: (peaks: StereoPeaks) => void): Unsubscribe;
+  onSpectrum(callback: (spectrum: SpectrumPayload) => void): Unsubscribe;
   forwardKey(key: KeyMessage): void;
 }

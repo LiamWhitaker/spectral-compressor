@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BandLayout.h"
+#include "SpectrumTap.h"
 #include "Stft.h"
 
 #include <vector>
@@ -46,6 +47,11 @@ namespace spectral
         // Current smoothed gain reduction per band, in dB (>= 0). Audio thread only for now.
         float gainReductionDb (int band) const noexcept { return reductionDb[(size_t) band]; }
 
+        // Optional: where to send per-band levels for the spectrum display. Set it before
+        // prepare(), which also tells the tap the band layout. nullptr (the default) skips the
+        // extra measuring.
+        void setTap (SpectrumTap* t) noexcept { tap = t; }
+
     private:
         BandLayout bands;
         Parameters params;
@@ -56,5 +62,12 @@ namespace spectral
 
         std::vector<float> reductionDb; // smoothed, per band
         std::vector<float> binGain;     // linear, per bin (workspace)
+
+        float levelDb (
+            const std::complex<float>* const* spectra, int numChannels, const BandLayout::Band& band) const noexcept;
+
+        SpectrumTap* tap = nullptr;
+        std::vector<float> keyLevelDb;   // per band, this frame (only filled when tap is set)
+        std::vector<float> inputLevelDb; // per band, this frame (only filled when tap is set)
     };
 }

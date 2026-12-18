@@ -96,6 +96,8 @@ target_sources(WebGain PRIVATE
     Source/dsp/BandLayout.h
     Source/dsp/SpectralDucker.cpp
     Source/dsp/SpectralDucker.h
+    Source/dsp/SpectrumTap.cpp
+    Source/dsp/SpectrumTap.h
     Source/dsp/Stft.cpp
     Source/dsp/Stft.h)
 target_include_directories(WebGain PRIVATE Source)
@@ -137,6 +139,7 @@ if(WEBGAIN_BUILD_TESTS)
         tests/SpectralDuckerTests.cpp
         Source/dsp/BandLayout.cpp
         Source/dsp/SpectralDucker.cpp
+        Source/dsp/SpectrumTap.cpp
         Source/dsp/Stft.cpp)
     target_include_directories(WebGainTests PRIVATE Source)
     target_compile_definitions(WebGainTests PRIVATE
