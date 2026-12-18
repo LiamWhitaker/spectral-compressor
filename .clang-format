@@ -1,0 +1,48 @@
+# C++ formatting, close to the JUCE coding style:
+# Allman braces, 4-space indents, a space before parentheses.
+# Run: clang-format -i Source/*.cpp Source/*.h   (CI checks this)
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++17
+
+ColumnLimit: 120
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+AccessModifierOffset: -4
+NamespaceIndentation: All
+BreakBeforeBraces: Allman
+SpaceBeforeParens: NonEmptyParentheses
+SpaceBeforeCpp11BracedList: true
+PointerAlignment: Left
+Cpp11BracedListStyle: false
+SpaceAfterCStyleCast: true
+SpaceAfterLogicalNot: true
+
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: All
+AllowShortBlocksOnASingleLine: Never
+AlwaysBreakTemplateDeclarations: Yes
+
+BreakConstructorInitializers: BeforeColon
+ConstructorInitializerIndentWidth: 4
+PackConstructorInitializers: Never
+BreakInheritanceList: AfterComma
+LambdaBodyIndentation: Signature
+
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveDeclarations: None
+AlignTrailingComments: true
+AlignAfterOpenBracket: AlwaysBreak
+BreakBeforeBinaryOperators: NonAssignment
+BinPackArguments: false
+BinPackParameters: true
+
+IncludeBlocks: Preserve
+SortIncludes: Never
+IndentPPDirectives: BeforeHash
+PPIndentWidth: 1
+MaxEmptyLinesToKeep: 1
+FixNamespaceComments: false
+ReflowComments: false

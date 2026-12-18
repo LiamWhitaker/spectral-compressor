@@ -3,7 +3,7 @@
 
 WebGainProcessor::WebGainProcessor()
     : AudioProcessor (BusesProperties()
-                          .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
+                          .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "STATE", createLayout())
 {
@@ -48,7 +48,7 @@ void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     smoothedGain.setTargetValue (juce::Decibels::decibelsToGain (gainDbParam->load()));
 
-    const int numSamples = buffer.getNumSamples();
+    const int numSamples  = buffer.getNumSamples();
     const int numChannels = buffer.getNumChannels();
 
     recordPeaks (Meter::input, buffer); // before the gain is applied

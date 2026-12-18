@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   ui:
-    name: UI (typecheck + tests)
+    name: UI (lint, typecheck, tests)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,8 +31,19 @@ jobs:
           cache-dependency-path: ui/package-lock.json
 
       - run: npm ci
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+
+  cpp-format:
+    name: C++ format check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # Pinned to the same major version Visual Studio 2022 ships, so local formatting matches CI.
+      - name: clang-format
+        run: pipx run --spec clang-format==17.0.6 clang-format --dry-run --Werror Source/*.cpp Source/*.h
 
   plugin-windows:
     name: Plugin (Windows build + pluginval)

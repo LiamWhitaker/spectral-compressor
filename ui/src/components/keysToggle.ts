@@ -17,7 +17,7 @@ export function createKeysToggle({ parent, keys }: KeysToggleOptions) {
   parent.append(button);
 
   function render(): void {
-    button.textContent = "Keys to host: " + (keys.enabled ? "ON" : "OFF");
+    button.textContent = `Keys to host: ${keys.enabled ? "ON" : "OFF"}`;
     button.classList.toggle("keys-toggle--on", keys.enabled);
   }
   const unsubscribe = keys.onChange(render);

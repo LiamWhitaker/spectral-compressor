@@ -12,8 +12,16 @@ const TEXT_FIELDS = "input:not([type=range]), textarea, [contenteditable]";
 
 /** The part of `window` we use. Lets tests pass a fake. */
 export interface KeyTarget {
-  addEventListener(type: "keydown" | "keyup", listener: (e: KeyboardEvent) => void, capture: boolean): void;
-  removeEventListener(type: "keydown" | "keyup", listener: (e: KeyboardEvent) => void, capture: boolean): void;
+  addEventListener(
+    type: "keydown" | "keyup",
+    listener: (e: KeyboardEvent) => void,
+    capture: boolean,
+  ): void;
+  removeEventListener(
+    type: "keydown" | "keyup",
+    listener: (e: KeyboardEvent) => void,
+    capture: boolean,
+  ): void;
 }
 
 export interface KeyPassthrough {
@@ -62,7 +70,7 @@ export function createKeyPassthrough({
     } catch {
       // see above
     }
-    listeners.forEach((fn) => fn(enabled));
+    for (const fn of listeners) fn(enabled);
   }
 
   return {

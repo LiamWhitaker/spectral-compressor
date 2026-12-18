@@ -1,18 +1,18 @@
 .keys-toggle {
-	position: fixed;
-	right: 12px;
-	bottom: 12px;
-	padding: 6px 12px;
-	border-radius: 6px;
-	cursor: pointer;
-	font:
-		12px system-ui,
-		sans-serif;
-	color: var(--text-dim);
-	background: transparent;
-	border: 1px solid var(--border);
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font:
+    12px system-ui,
+    sans-serif;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
 }
 .keys-toggle--on {
-	color: var(--text);
-	border-color: var(--accent);
+  color: var(--text);
+  border-color: var(--accent);
 }

@@ -41,7 +41,7 @@ export function createMockHost(): Host {
       },
       setNormalised(value) {
         normalised = value;
-        listeners.forEach((fn) => fn());
+        for (const fn of listeners) fn();
       },
       beginGesture() {},
       endGesture() {},

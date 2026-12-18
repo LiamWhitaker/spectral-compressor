@@ -12,7 +12,11 @@ function makeFakeWindow() {
     removeEventListener: (type) => void handlers.delete(type),
   };
 
-  function press(type: "keydown" | "keyup", keyCode: number, from: { matchesTextField: boolean } = { matchesTextField: false }) {
+  function press(
+    type: "keydown" | "keyup",
+    keyCode: number,
+    from: { matchesTextField: boolean } = { matchesTextField: false },
+  ) {
     const preventDefault = vi.fn();
     const event = {
       type,
@@ -38,7 +42,12 @@ describe("key passthrough", () => {
 
     const { preventDefault } = win.press("keydown", 32); // Space
 
-    expect(forwardKey).toHaveBeenCalledWith({ type: "down", keyCode: 32, repeat: false, alt: false });
+    expect(forwardKey).toHaveBeenCalledWith({
+      type: "down",
+      keyCode: 32,
+      repeat: false,
+      alt: false,
+    });
     expect(preventDefault).toHaveBeenCalled();
   });
 

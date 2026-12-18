@@ -34,7 +34,7 @@ export function createGainControl({ parent, parameter, label, unit }: GainContro
   // Host -> UI: the value changed (automation, preset load, etc.)
   function render(): void {
     slider.value = String(parameter.normalised);
-    readout.textContent = parameter.value.toFixed(1) + " " + unit;
+    readout.textContent = `${parameter.value.toFixed(1)} ${unit}`;
   }
   const unsubscribe = parameter.onChange(render);
 

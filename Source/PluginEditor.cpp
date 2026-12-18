@@ -29,11 +29,11 @@ WebGainEditor::WebGainEditor (WebGainProcessor& p)
 {
     addAndMakeVisible (webView);
 
-   #if WEBGAIN_DEV_SERVER
+#if WEBGAIN_DEV_SERVER
     webView.goToURL (kDevServerUrl);
-   #else
+#else
     webView.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
-   #endif
+#endif
 
     setSize (1280, 720);
     startTimerHz (30);
@@ -57,7 +57,7 @@ void WebGainEditor::timerCallback()
     };
 
     auto* levels = new juce::DynamicObject();
-    levels->setProperty ("input",  peaksFor (WebGainProcessor::Meter::input));
+    levels->setProperty ("input", peaksFor (WebGainProcessor::Meter::input));
     levels->setProperty ("output", peaksFor (WebGainProcessor::Meter::output));
 
     // Does nothing while the plugin window is hidden.
@@ -70,31 +70,28 @@ juce::WebBrowserComponent::Options WebGainEditor::createWebOptions()
 
     // In dev mode the page comes from another origin, which must be allowed to use our resources.
     // (Don't allow external origins in release builds.)
-   #if WEBGAIN_DEV_SERVER
+#if WEBGAIN_DEV_SERVER
     std::optional<juce::String> allowedOrigin = juce::URL (kDevServerUrl).getOrigin();
-   #else
+#else
     std::optional<juce::String> allowedOrigin;
-   #endif
+#endif
 
-    return Options{}
+    return Options {}
         .withBackend (Options::Backend::webview2)
-        .withWinWebView2Options (
-            Options::WinWebView2{}
-                .withUserDataFolder (juce::File::getSpecialLocation (
-                    juce::File::SpecialLocationType::tempDirectory)))
+        .withWinWebView2Options (Options::WinWebView2 {}.withUserDataFolder (
+            juce::File::getSpecialLocation (juce::File::SpecialLocationType::tempDirectory)))
         .withNativeIntegrationEnabled()
         .withOptionsFrom (gainRelay)
         // JS calls this to hand a key press back to the host (see ui/src/main.js)
-        .withNativeFunction ("forwardKey",
-                             [this] (const juce::Array<juce::var>& args,
-                                     juce::WebBrowserComponent::NativeFunctionCompletion done)
-                             {
-                                 if (args.size() > 0)
-                                     forwardKeyToHost (args[0]);
-                                 done (juce::var());
-                             })
-        .withResourceProvider ([this] (const auto& url) { return getResource (url); },
-                               allowedOrigin);
+        .withNativeFunction (
+            "forwardKey",
+            [this] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                if (args.size() > 0)
+                    forwardKeyToHost (args[0]);
+                done (juce::var());
+            })
+        .withResourceProvider ([this] (const auto& url) { return getResource (url); }, allowedOrigin);
 }
 
 void WebGainEditor::resized()
@@ -106,28 +103,30 @@ void WebGainEditor::resized()
 // The page sends them here and we re-post them as native key messages to the host's window.
 void WebGainEditor::forwardKeyToHost (const juce::var& key)
 {
-   #if JUCE_WINDOWS
+#if JUCE_WINDOWS
     auto* peer = getPeer();
     if (peer == nullptr)
         return;
 
     // Our window is embedded in the host's; walk up to the host's own window.
-    auto ourWindow = static_cast<HWND> (peer->getNativeHandle());
+    auto ourWindow  = static_cast<HWND> (peer->getNativeHandle());
     HWND hostWindow = ::GetAncestor (ourWindow, GA_ROOTOWNER);
     if (hostWindow == nullptr)
         return;
 
-    const bool isDown  = key["type"].toString() == "down";
+    const bool isDown   = key["type"].toString() == "down";
     const bool isRepeat = (bool) key["repeat"];
-    const bool isAlt   = (bool) key["alt"];
-    const auto vk      = (UINT) (int) key["keyCode"];
+    const bool isAlt    = (bool) key["alt"];
+    const auto vk       = (UINT) (int) key["keyCode"];
     if (vk == 0)
         return;
 
     // Build the lParam Windows expects: repeat count, scan code, and a few flags.
-    LPARAM lParam = 1 | ((LPARAM) ::MapVirtualKeyW (vk, MAPVK_VK_TO_VSC) << 16);
+    LPARAM lParam = 1 | ((LPARAM)::MapVirtualKeyW (vk, MAPVK_VK_TO_VSC) << 16);
 
     const bool isExtended = (vk >= VK_PRIOR && vk <= VK_DELETE) || vk == VK_RCONTROL || vk == VK_RMENU;
+    // Aligned on purpose: it reads as a table of flag bits.
+    // clang-format off
     if (isExtended)         lParam |= (LPARAM) 1 << 24;
     if (isAlt)              lParam |= (LPARAM) 1 << 29;
     if (isDown && isRepeat) lParam |= (LPARAM) 1 << 30;
@@ -135,11 +134,12 @@ void WebGainEditor::forwardKeyToHost (const juce::var& key)
 
     const UINT msg = isAlt ? (isDown ? WM_SYSKEYDOWN : WM_SYSKEYUP)
                            : (isDown ? WM_KEYDOWN    : WM_KEYUP);
+    // clang-format on
 
     ::PostMessageW (hostWindow, msg, (WPARAM) vk, lParam);
-   #else
+#else
     juce::ignoreUnused (key);
-   #endif
+#endif
 }
 
 // Called by the web view whenever the page requests a file (html, js, ...).
