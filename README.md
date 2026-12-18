@@ -8,8 +8,9 @@ A VST3 audio plugin with a web-based UI, built with **JUCE 8** (C++17) and **Typ
 > frequency band of the backing track is compressed according to how loud the vocal is in that
 > same band, clearing space exactly where the vocal sits.
 >
-> **Status: early development.** The core ducking works; a spectrum display and more options
-> are next. See the [roadmap](#roadmap).
+> **Status: early development.** The ducking and a live spectrum display work; showing the
+> threshold and sidechain range on the display, and more options, are next. See the
+> [roadmap](#roadmap).
 
 <!-- TODO: screenshot / GIF of the plugin running in a DAW -->
 
@@ -29,6 +30,11 @@ A VST3 audio plugin with a web-based UI, built with **JUCE 8** (C++17) and **Typ
   the host for delay compensation, and bypass is delayed by the same amount so the track stays
   in time.
 - **Smoothed output gain** from -60 dB to +12 dB, automatable from the DAW.
+- **Live spectrum display.** One bar per band for the input (grey) and the output (blue) drawn
+  over it, so the grey showing above a bar is how much that band is being ducked, with the
+  sidechain as an outline on the same axes. The levels reach the UI through fixed-size atomic
+  arrays, so the audio thread never locks or allocates, and a sample-rate change can't race the
+  display.
 - **Stereo peak meters** for input, output and sidechain, fed from the audio thread without
   locks or allocations.
 - **Web UI** built with Vite + TypeScript, rendered inside the plugin by JUCE's
@@ -148,7 +154,8 @@ scripts/           Build and deploy script
 - [x] Per-band ducking: log-spaced bands, threshold, ratio, attack, release, sidechain
       high-pass/low-pass
 - [ ] FFT size options
-- [ ] Spectrum and gain-reduction display in the UI
+- [x] Spectrum display: input, output and sidechain per band
+- [ ] Threshold line and sidechain range on the display, draggable
 - [ ] Presets and state handling
 - [ ] macOS support
 
