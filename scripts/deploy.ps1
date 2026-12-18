@@ -43,7 +43,14 @@ if (-not $NoBuild) {
 
     Push-Location $root
     try {
-        # Build the UI first so the plugin embeds the latest version.
+        # Configure first: it copies JUCE's JS bridge into ui/juce/, which the UI build imports.
+        # Always pass the dev flag explicitly so a previous -Dev doesn't stick around.
+        $devFlag = if ($Dev) { "ON" } else { "OFF" }
+        Write-Host "Configuring (dev server: $devFlag)..." -ForegroundColor Cyan
+        cmake --preset vs2022 "-DWEBGAIN_DEV_SERVER=$devFlag" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "CMake configure failed (exit code $LASTEXITCODE)" }
+
+        # Build the UI before the plugin so the plugin embeds the latest version.
         # (Dev builds load the UI from the dev server, but still embed a build as a fallback.)
         Write-Host "Building UI..." -ForegroundColor Cyan
         Push-Location ui
@@ -54,11 +61,7 @@ if (-not $NoBuild) {
         }
         finally { Pop-Location }
 
-        # Always pass the dev flag explicitly so a previous -Dev doesn't stick around.
-        $devFlag = if ($Dev) { "ON" } else { "OFF" }
-        Write-Host "Building plugin ($config, dev server: $devFlag)..." -ForegroundColor Cyan
-        cmake --preset vs2022 "-DWEBGAIN_DEV_SERVER=$devFlag" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "CMake configure failed (exit code $LASTEXITCODE)" }
+        Write-Host "Building plugin ($config)..." -ForegroundColor Cyan
         cmake --build --preset ($config.ToLower()) --parallel
         if ($LASTEXITCODE -ne 0) { throw "Build failed (exit code $LASTEXITCODE)" }
     }

@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to the same branch or PR cancels the run already in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    name: UI (typecheck + tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  plugin-windows:
+    name: Plugin (Windows build + pluginval)
+    runs-on: windows-latest
+    env:
+      BUNDLE: out/build/ci/WebGain_artefacts/Release/VST3/Web Gain.vst3
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install UI dependencies
+        working-directory: ui
+        run: npm ci
+
+      # Keep the JUCE checkout between runs. It's re-fetched when CMakeLists.txt changes,
+      # e.g. when the JUCE version is bumped.
+      - name: Cache JUCE
+        uses: actions/cache@v5
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
+
+      # Configuring copies JUCE's JS bridge into ui/, and since ui/dist doesn't exist yet,
+      # it also builds the UI that gets embedded in the plugin.
+      - name: Configure
+        run: >
+          cmake --preset ci
+          -DFETCHCONTENT_BASE_DIR="${{ github.workspace }}/.deps"
+          -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
+
+      - name: Build
+        run: cmake --build --preset ci --parallel
+
+      # pluginval (https://github.com/Tracktion/pluginval) loads the plugin like a host would
+      # and stress-tests it: parameters, state save/restore, processing at different sample
+      # rates and block sizes, and so on.
+      - name: Validate with pluginval
+        shell: bash
+        run: |
+          curl -sSfL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
+          7z x -y pluginval.zip > /dev/null
+          ./pluginval.exe --strictness-level 10 --skip-gui-tests --verbose --validate "$BUNDLE"
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v5
+        with:
+          name: WebGain-VST3-Windows
+          path: ${{ env.BUNDLE }}
+          if-no-files-found: error

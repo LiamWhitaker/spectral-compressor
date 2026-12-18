@@ -11,6 +11,15 @@
       "cacheVariables": {
         "WEBGAIN_DEV_SERVER": "OFF"
       }
+    },
+    {
+      "name": "ci",
+      "displayName": "CI (default generator)",
+      "description": "Used by GitHub Actions. No fixed generator, so it uses whichever Visual Studio the runner has.",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "cacheVariables": {
+        "WEBGAIN_DEV_SERVER": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -25,6 +34,12 @@
       "displayName": "Debug (for stepping through code)",
       "configurePreset": "vs2022",
       "configuration": "Debug"
+    },
+    {
+      "name": "ci",
+      "displayName": "CI Release",
+      "configurePreset": "ci",
+      "configuration": "Release"
     }
   ]
 }
