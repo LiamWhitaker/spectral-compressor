@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/Stft.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 class WebGainProcessor : public juce::AudioProcessor
@@ -12,6 +14,7 @@ public:
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -59,6 +62,10 @@ private:
     static void raisePeak (std::atomic<float>& peak, float value) noexcept;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+
+    // Spectral processing of the main bus. For now it has no frame handler, so it only delays
+    // the audio by its latency; the ducking will plug in here.
+    spectral::Stft stft;
 
     std::atomic<float>* gainDbParam = nullptr;
     juce::SmoothedValue<float> smoothedGain;
