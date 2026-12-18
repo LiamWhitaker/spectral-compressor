@@ -32,6 +32,12 @@ void WebGainProcessor::prepareToPlay (double sampleRate, int)
     // Ramp over 50 ms so knob moves don't click.
     smoothedGain.reset (sampleRate, 0.05);
     smoothedGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (gainDbParam->load()));
+
+    // The main bus is at most stereo (see isBusesLayoutSupported).
+    stft.prepare (spectral::Stft::fftOrderForSampleRate (sampleRate), 2);
+
+    // Tell the host how late our output is, so it can delay every other track to match.
+    setLatencySamples (stft.getLatencySamples());
 }
 
 bool WebGainProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -71,7 +77,9 @@ void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const int numChannels = mainBus.getNumChannels();
 
     recordPeaks (Meter::sidechain, sidechainBus);
-    recordPeaks (Meter::input, mainBus); // before the gain is applied
+    recordPeaks (Meter::input, mainBus); // before any processing
+
+    stft.process (mainBus, sidechainBus, nullptr);
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -81,6 +89,17 @@ void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     }
 
     recordPeaks (Meter::output, mainBus); // after
+}
+
+// Bypassed: no processing, but the audio is still delayed by our latency. The host has already
+// delayed every other track to match, so passing the audio straight through would make this
+// track early by that much and shift it against the rest of the mix.
+void WebGainProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    auto mainBus = getBusBuffer (buffer, true, 0);
+    stft.process (mainBus, {}, nullptr);
 }
 
 // Record the loudest sample per channel. A mono track feeds both sides.

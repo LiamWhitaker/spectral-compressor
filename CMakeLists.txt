@@ -91,7 +91,10 @@ target_sources(WebGain PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
-    Source/PluginEditor.h)
+    Source/PluginEditor.h
+    Source/dsp/Stft.cpp
+    Source/dsp/Stft.h)
+target_include_directories(WebGain PRIVATE Source)
 
 # Only PluginEditor.cpp reads this, so flipping it doesn't recompile all of JUCE.
 set_source_files_properties(Source/PluginEditor.cpp PROPERTIES
@@ -107,8 +110,40 @@ target_link_libraries(WebGain
     PRIVATE
         WebGainUI
         juce::juce_audio_utils
+        juce::juce_dsp
         juce::juce_gui_extra
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# --- Tests -------------------------------------------------------------------
+# Unit tests for the DSP code (Catch2). Run with: ctest --preset release
+option(WEBGAIN_BUILD_TESTS "Build the C++ unit tests" ON)
+if(WEBGAIN_BUILD_TESTS)
+    FetchContent_Declare(Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG v3.8.1
+        GIT_SHALLOW ON)
+    FetchContent_MakeAvailable(Catch2)
+
+    juce_add_console_app(WebGainTests PRODUCT_NAME "WebGain Tests")
+    target_sources(WebGainTests PRIVATE
+        tests/StftTests.cpp
+        Source/dsp/Stft.cpp)
+    target_include_directories(WebGainTests PRIVATE Source)
+    target_compile_definitions(WebGainTests PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0)
+    target_link_libraries(WebGainTests
+        PRIVATE
+            Catch2::Catch2WithMain
+            juce::juce_dsp
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+
+    enable_testing()
+    include(${catch2_SOURCE_DIR}/extras/Catch.cmake)
+    catch_discover_tests(WebGainTests)
+endif()
