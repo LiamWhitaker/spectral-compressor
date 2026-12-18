@@ -16,6 +16,6 @@
   font-variant-numeric: tabular-nums;
 }
 .parameter-slider input[type="range"] {
-  width: 160px;
+  width: 130px;
   accent-color: var(--accent);
 }

@@ -13,6 +13,12 @@
   --meter-ok: #3ecf8e;
   --meter-warn: #f5c542;
   --meter-clip: #ff5c5c;
+
+  --spectrum-background: #11132f;
+  --spectrum-grid: rgba(255, 255, 255, 0.08);
+  --spectrum-input: rgba(255, 255, 255, 0.22); /* before ducking: grey, above the output */
+  --spectrum-output: #5b8cff; /* after ducking: bright, drawn over the input */
+  --spectrum-sidechain: #f5c542; /* outline */
 }
 
 html,
@@ -36,6 +42,13 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 28px;
+}
+
+/* Sections side by side. */
+.section-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 48px;
 }
 
 /* A titled row of controls (see section() in main.ts). */
