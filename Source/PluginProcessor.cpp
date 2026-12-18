@@ -17,6 +17,8 @@ WebGainProcessor::WebGainProcessor()
     releaseMsParam    = apvts.getRawParameterValue ("release");
     scHighpassHzParam = apvts.getRawParameterValue ("scHighpass");
     scLowpassHzParam  = apvts.getRawParameterValue ("scLowpass");
+
+    ducker.setTap (&spectrumTap);
 }
 
 // Parameter IDs are saved in the host's sessions and automation: never rename them. To change
