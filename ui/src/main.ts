@@ -2,17 +2,19 @@
 // Everything else is a self-contained piece that receives what it needs from here.
 import "./styles/base.css";
 
-import { createHost, isRunningInPlugin } from "./bridge/host.js";
-import { createMockHost } from "./bridge/mockHost.js";
-import { createGainControl } from "./components/gainControl.js";
-import { createKeysToggle } from "./components/keysToggle.js";
-import { createLevelMeter } from "./components/levelMeter.js";
-import { createKeyPassthrough } from "./services/keyPassthrough.js";
+import { createHost, isRunningInPlugin } from "./bridge/host";
+import { createMockHost } from "./bridge/mockHost";
+import type { Host } from "./bridge/types";
+import { createGainControl } from "./components/gainControl";
+import { createKeysToggle } from "./components/keysToggle";
+import { createLevelMeter } from "./components/levelMeter";
+import { createKeyPassthrough } from "./services/keyPassthrough";
 
 // Inside the plugin we talk to the real C++ side; in a plain browser tab, to a fake one.
-const host = isRunningInPlugin() ? createHost() : createMockHost();
+const host: Host = isRunningInPlugin() ? createHost() : createMockHost();
 
 const app = document.getElementById("app");
+if (!app) throw new Error('index.html is missing <div id="app">');
 
 const gain = host.parameter("gain"); // matches WebSliderRelay { "gain" } in PluginEditor.h
 createGainControl({ parent: app, parameter: gain, label: "Gain", unit: "dB" });

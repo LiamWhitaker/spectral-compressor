@@ -3,22 +3,46 @@
 // to the host (host.forwardKey -> forwardKeyToHost in PluginEditor.cpp), which re-posts it to
 // the DAW's window.
 //
-// This is behavior only - no UI. See components/keysToggle.js for the on/off button.
+// This is behavior only - no UI. See components/keysToggle.ts for the on/off button.
+import type { Host, Unsubscribe } from "../bridge/types";
+
 const STORAGE_KEY = "passKeys";
 // Keep normal typing working if the UI ever gets text fields.
 const TEXT_FIELDS = "input:not([type=range]), textarea, [contenteditable]";
 
-export function createKeyPassthrough({ host, target = window }) {
+/** The part of `window` we use. Lets tests pass a fake. */
+export interface KeyTarget {
+  addEventListener(type: "keydown" | "keyup", listener: (e: KeyboardEvent) => void, capture: boolean): void;
+  removeEventListener(type: "keydown" | "keyup", listener: (e: KeyboardEvent) => void, capture: boolean): void;
+}
+
+export interface KeyPassthrough {
+  readonly enabled: boolean;
+  setEnabled(value: boolean): void;
+  toggle(): void;
+  onChange(callback: (enabled: boolean) => void): Unsubscribe;
+  dispose(): void;
+}
+
+export function createKeyPassthrough({
+  host,
+  target = window,
+}: {
+  host: Pick<Host, "forwardKey">;
+  target?: KeyTarget;
+}): KeyPassthrough {
   let enabled = true; // default: on
   try {
     enabled = localStorage.getItem(STORAGE_KEY) !== "0";
-  } catch {}
+  } catch {
+    // storage unavailable (private window, tests, ...): just use the default
+  }
 
-  const listeners = new Set();
+  const listeners = new Set<(enabled: boolean) => void>();
 
-  function relay(e) {
+  function relay(e: KeyboardEvent): void {
     if (!enabled || e.isComposing) return;
-    if (e.target.matches?.(TEXT_FIELDS)) return;
+    if ((e.target as Element | null)?.matches?.(TEXT_FIELDS)) return;
     e.preventDefault();
     host.forwardKey({
       type: e.type === "keydown" ? "down" : "up",
@@ -31,11 +55,13 @@ export function createKeyPassthrough({ host, target = window }) {
   target.addEventListener("keydown", relay, true);
   target.addEventListener("keyup", relay, true);
 
-  function setEnabled(value) {
+  function setEnabled(value: boolean): void {
     enabled = value;
     try {
       localStorage.setItem(STORAGE_KEY, enabled ? "1" : "0");
-    } catch {}
+    } catch {
+      // see above
+    }
     listeners.forEach((fn) => fn(enabled));
   }
 
@@ -45,9 +71,9 @@ export function createKeyPassthrough({ host, target = window }) {
     },
     setEnabled,
     toggle: () => setEnabled(!enabled),
-    onChange(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
+    onChange(callback) {
+      listeners.add(callback);
+      return () => void listeners.delete(callback);
     },
     dispose() {
       target.removeEventListener("keydown", relay, true);

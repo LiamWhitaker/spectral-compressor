@@ -2,15 +2,21 @@
 //
 //   createKeysToggle({ parent: document.body, keys: createKeyPassthrough({ host }) })
 import "./keysToggle.css";
+import type { KeyPassthrough } from "../services/keyPassthrough";
 
-export function createKeysToggle({ parent, keys }) {
+export interface KeysToggleOptions {
+  parent: HTMLElement;
+  keys: KeyPassthrough;
+}
+
+export function createKeysToggle({ parent, keys }: KeysToggleOptions) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "keys-toggle";
   button.title = "Send keyboard shortcuts (e.g. Space) through to the host";
   parent.append(button);
 
-  function render() {
+  function render(): void {
     button.textContent = "Keys to host: " + (keys.enabled ? "ON" : "OFF");
     button.classList.toggle("keys-toggle--on", keys.enabled);
   }

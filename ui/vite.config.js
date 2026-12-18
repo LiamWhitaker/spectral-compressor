@@ -1,8 +1,16 @@
-import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   // Relative URLs, so the built page works from the plugin's embedded-resource origin.
   base: "./",
+
+  resolve: {
+    alias: {
+      // JUCE's JS bridge, copied into ui/juce/ by CMake. Types: src/bridge/juce.d.ts
+      "@juce": fileURLToPath(new URL("./juce/index.js", import.meta.url)),
+    },
+  },
 
   server: {
     host: "localhost",
@@ -22,5 +30,10 @@ export default defineConfig({
         assetFileNames: "app[extname]",
       },
     },
+  },
+
+  test: {
+    include: ["src/**/*.test.ts"],
+    environment: "node", // our tests cover logic, not the DOM
   },
 });

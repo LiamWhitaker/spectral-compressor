@@ -1,0 +1,84 @@
+// A stand-in for the real host (host.ts) implementing the same `Host` interface, used when the
+// page is opened in a normal browser tab (e.g. http://localhost:5173 in Chrome) instead of
+// inside the plugin. It lets you work on the UI without Ableton: the gain slider works, and the
+// meters show fake audio that follows the gain.
+import type {
+  Host,
+  LevelsPayload,
+  MeterSource,
+  Parameter,
+  ParameterName,
+  StereoPeaks,
+  Unsubscribe,
+} from "./types";
+
+const PARAMETERS: Record<ParameterName, { min: number; max: number; initial: number }> = {
+  gain: { min: -60, max: 12, initial: 0 },
+};
+
+export function createMockHost(): Host {
+  console.info("[ui] Not running inside the plugin - using the mock host (fake data).");
+
+  const parameters = new Map<ParameterName, Parameter>();
+
+  function parameter(name: ParameterName): Parameter {
+    const existing = parameters.get(name);
+    if (existing) return existing;
+
+    const { min, max, initial } = PARAMETERS[name];
+    let normalised = (initial - min) / (max - min);
+    const listeners = new Set<() => void>();
+
+    const p: Parameter = {
+      get range() {
+        return { min, max };
+      },
+      get value() {
+        return min + normalised * (max - min);
+      },
+      get normalised() {
+        return normalised;
+      },
+      setNormalised(value) {
+        normalised = value;
+        listeners.forEach((fn) => fn());
+      },
+      beginGesture() {},
+      endGesture() {},
+      onChange(callback) {
+        listeners.add(callback);
+        return () => void listeners.delete(callback);
+      },
+    };
+    parameters.set(name, p);
+    return p;
+  }
+
+  // Fake audio: a wobbling input level, and an output that is the input times the gain.
+  const levelListeners = new Map<MeterSource, Set<(peaks: StereoPeaks) => void>>();
+  setInterval(() => {
+    const t = performance.now() / 1000;
+    const gain = 10 ** (parameter("gain").value / 20);
+    const base = Math.abs(0.3 + 0.25 * Math.sin(t * 2.1) * Math.sin(t * 0.7));
+
+    const input: StereoPeaks = { l: base, r: base * 0.85 };
+    const output: StereoPeaks = { l: input.l * gain, r: input.r * gain };
+    const payload: LevelsPayload = { input, output };
+
+    for (const [source, callbacks] of levelListeners)
+      for (const callback of callbacks) callback(payload[source]);
+  }, 1000 / 30);
+
+  function onLevels(source: MeterSource, callback: (peaks: StereoPeaks) => void): Unsubscribe {
+    const callbacks = levelListeners.get(source) ?? new Set();
+    levelListeners.set(source, callbacks);
+    callbacks.add(callback);
+    return () => void callbacks.delete(callback);
+  }
+
+  return {
+    parameter,
+    onLevels,
+    forwardKey: (key) => console.debug("[mock host] forwardKey", key),
+  };
+}

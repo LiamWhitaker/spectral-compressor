@@ -2,8 +2,16 @@
 //
 //   createGainControl({ parent, parameter: host.parameter("gain"), label: "Gain", unit: "dB" })
 import "./gainControl.css";
+import type { Parameter } from "../bridge/types";
 
-export function createGainControl({ parent, parameter, label, unit }) {
+export interface GainControlOptions {
+  parent: HTMLElement;
+  parameter: Parameter;
+  label: string;
+  unit: string;
+}
+
+export function createGainControl({ parent, parameter, label, unit }: GainControlOptions) {
   const root = document.createElement("div");
   root.className = "gain-control";
 
@@ -24,8 +32,8 @@ export function createGainControl({ parent, parameter, label, unit }) {
   parent.append(root);
 
   // Host -> UI: the value changed (automation, preset load, etc.)
-  function render() {
-    slider.value = parameter.normalised;
+  function render(): void {
+    slider.value = String(parameter.normalised);
     readout.textContent = parameter.value.toFixed(1) + " " + unit;
   }
   const unsubscribe = parameter.onChange(render);

@@ -7,23 +7,42 @@
 // `range` is { min, max } in dB, or a function returning one (use a function if the range can
 // still change after startup, as a parameter's range does).
 //
-// This file is only about drawing. The behavior (falloff, peak hold) is in model/meterModel.js.
+// This file is only about drawing. The behavior (falloff, peak hold) is in model/meterModel.ts.
 //
 // A <canvas> is a blank bitmap drawn on with JavaScript. It remembers nothing between frames,
 // so each frame we clear it and redraw everything - cheap, and ideal for fast-moving visuals.
 import "./levelMeter.css";
-import { dbToFraction } from "../model/decibels.js";
-import { createMeterModel } from "../model/meterModel.js";
+import type { Host, MeterSource, Range } from "../bridge/types";
+import { dbToFraction } from "../model/decibels";
+import { createMeterModel } from "../model/meterModel";
 
-const WIDTH = 280;                 // CSS pixels
-const BAR_H = 12, BAR_GAP = 4;
-const SCALE_H = 16;                // room under the bars for tick labels
+const WIDTH = 280; // CSS pixels
+const BAR_H = 12;
+const BAR_GAP = 4;
+const SCALE_H = 16; // room under the bars for tick labels
 const TICKS_DB = [-48, -24, -12, -6, 0];
 const CHANNELS = 2;
 const BARS_H = CHANNELS * BAR_H + (CHANNELS - 1) * BAR_GAP;
 const HEIGHT = BARS_H + SCALE_H;
 
-export function createLevelMeter({ parent, host, source, label, range }) {
+export interface LevelMeterOptions {
+  parent: HTMLElement;
+  host: Pick<Host, "onLevels">;
+  source: MeterSource;
+  label: string;
+  range: Range | (() => Range);
+}
+
+interface Colors {
+  track: string;
+  ok: string;
+  warn: string;
+  clip: string;
+  hold: string;
+  dim: string;
+}
+
+export function createLevelMeter({ parent, host, source, label, range }: LevelMeterOptions) {
   const getRange = typeof range === "function" ? range : () => range;
   const model = createMeterModel({ channels: CHANNELS });
 
@@ -45,16 +64,17 @@ export function createLevelMeter({ parent, host, source, label, range }) {
   canvas.style.width = WIDTH + "px";
   canvas.style.height = HEIGHT + "px";
   const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable");
   ctx.scale(dpr, dpr);
 
   // --- Data in ---
   const unsubscribe = host.onLevels(source, ({ l, r }) => model.push([l, r], performance.now()));
 
   // --- Colors: read from CSS variables (see styles/base.css), with fallbacks ---
-  let colors = null;
-  function readColors() {
+  let colors: Colors | null = null;
+  function readColors(): Colors {
     const css = getComputedStyle(canvas);
-    const get = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const get = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
     return {
       track: get("--meter-track", "#1f2230"),
       ok: get("--meter-ok", "#3ecf8e"),
@@ -66,53 +86,55 @@ export function createLevelMeter({ parent, host, source, label, range }) {
   }
 
   // The gradient is positioned along the dB range, so rebuild it if the range changes.
-  let gradient = null, gradientKey = "";
-  function gradientFor(min, max) {
+  let gradient: CanvasGradient | null = null;
+  let gradientKey = "";
+  function gradientFor(c: Colors, min: number, max: number): CanvasGradient {
     const key = min + "," + max;
-    if (key !== gradientKey) {
+    if (!gradient || key !== gradientKey) {
       gradientKey = key;
-      gradient = ctx.createLinearGradient(0, 0, WIDTH, 0);
-      gradient.addColorStop(0, colors.ok);
-      gradient.addColorStop(dbToFraction(-12, min, max), colors.ok);
-      gradient.addColorStop(dbToFraction(-6, min, max), colors.warn);
-      gradient.addColorStop(dbToFraction(0, min, max), colors.clip);
+      gradient = ctx!.createLinearGradient(0, 0, WIDTH, 0);
+      gradient.addColorStop(0, c.ok);
+      gradient.addColorStop(dbToFraction(-12, min, max), c.ok);
+      gradient.addColorStop(dbToFraction(-6, min, max), c.warn);
+      gradient.addColorStop(dbToFraction(0, min, max), c.clip);
     }
     return gradient;
   }
 
   // --- Drawing ---
   let frameId = 0;
-  function draw(now) {
-    colors ??= readColors();
+  function draw(now: number): void {
+    const c = (colors ??= readColors());
     const { min, max } = getRange();
-    const xFor = (db) => dbToFraction(db, min, max) * WIDTH;
+    const xFor = (db: number) => dbToFraction(db, min, max) * WIDTH;
 
     model.advance(now);
-    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    ctx!.clearRect(0, 0, WIDTH, HEIGHT);
 
     model.channels.forEach((ch, i) => {
       const y = i * (BAR_H + BAR_GAP);
-      ctx.fillStyle = colors.track;
-      ctx.fillRect(0, y, WIDTH, BAR_H);
-      ctx.fillStyle = gradientFor(min, max);
-      ctx.fillRect(0, y, xFor(ch.level), BAR_H);
-      if (ch.hold > min) {                            // peak-hold tick
-        ctx.fillStyle = colors.hold;
-        ctx.fillRect(Math.min(WIDTH - 2, xFor(ch.hold)), y, 2, BAR_H);
+      ctx!.fillStyle = c.track;
+      ctx!.fillRect(0, y, WIDTH, BAR_H);
+      ctx!.fillStyle = gradientFor(c, min, max);
+      ctx!.fillRect(0, y, xFor(ch.level), BAR_H);
+      if (ch.hold > min) {
+        // peak-hold tick
+        ctx!.fillStyle = c.hold;
+        ctx!.fillRect(Math.min(WIDTH - 2, xFor(ch.hold)), y, 2, BAR_H);
       }
     });
 
     // Scale: faint 0 dB line through the bars, plus labelled ticks underneath.
     if (min < 0 && max > 0) {
-      ctx.fillStyle = "rgba(255,255,255,0.25)";
-      ctx.fillRect(xFor(0), 0, 1, BARS_H);
+      ctx!.fillStyle = "rgba(255,255,255,0.25)";
+      ctx!.fillRect(xFor(0), 0, 1, BARS_H);
     }
-    ctx.fillStyle = colors.dim;
-    ctx.font = "10px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    for (const db of TICKS_DB.filter((db) => db >= min && db <= max)) {
-      ctx.fillRect(xFor(db), BARS_H + 2, 1, 3);
-      ctx.fillText(db, xFor(db), HEIGHT - 2);
+    ctx!.fillStyle = c.dim;
+    ctx!.font = "10px system-ui, sans-serif";
+    ctx!.textAlign = "center";
+    for (const db of TICKS_DB.filter((tick) => tick >= min && tick <= max)) {
+      ctx!.fillRect(xFor(db), BARS_H + 2, 1, 3);
+      ctx!.fillText(String(db), xFor(db), HEIGHT - 2);
     }
 
     frameId = requestAnimationFrame(draw);
