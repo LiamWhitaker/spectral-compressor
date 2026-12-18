@@ -93,7 +93,18 @@ npm install
 npm run dev        # UI in a browser tab against the mock host
 npm test           # unit tests (Vitest)
 npm run typecheck
+npm run lint       # Biome: lint + formatting check
+npm run format     # Biome: apply fixes and formatting
 ```
+
+### Code style
+
+- **C++** is formatted with clang-format ([`.clang-format`](.clang-format), close to the JUCE
+  style). Visual Studio includes clang-format, or run
+  `clang-format -i Source/*.cpp Source/*.h`.
+- **TypeScript and CSS** are linted and formatted with [Biome](https://biomejs.dev)
+  ([`ui/biome.json`](ui/biome.json)).
+- CI fails if either formatter would change anything.
 
 To see UI changes live inside a DAW, keep `npm run dev` running and deploy a dev build once
 with `.\scripts\deploy.ps1 -Dev`.
