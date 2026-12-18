@@ -4,10 +4,12 @@
 //
 // - Input bars (dim) with output bars (bright) drawn over them. The gap between the two is how
 //   much that band is being ducked.
-// - The sidechain as an outline over the same axes: where it's loud, the output drops.
+// - The sidechain as an outline hanging from the top, upside down: silence sits along the top
+//   edge, and the louder the sidechain is in a band, the further its line comes down towards
+//   the bars, so the vocal visibly "pushes down" on the music it ducks.
 //
 // Frequency runs left to right on a log scale (the bands are log-spaced, so every bar is the
-// same width); level in dB runs bottom to top.
+// same width). For the bars, level in dB runs bottom to top; for the sidechain, top to bottom.
 import "./spectrumView.css";
 import type { Host, SpectrumPayload } from "../bridge/types";
 import { dbToFraction } from "../model/decibels";
@@ -61,7 +63,7 @@ export function createSpectrumView({ parent, host }: SpectrumViewOptions) {
   canvas.setAttribute("role", "img");
   canvas.setAttribute(
     "aria-label",
-    "Spectrum: input and output level per band, with the sidechain as an outline",
+    "Spectrum: input and output level per band, with the sidechain as an outline from the top",
   );
   root.append(canvas);
   parent.append(root);
@@ -136,8 +138,9 @@ export function createSpectrumView({ parent, host }: SpectrumViewOptions) {
     });
   }
 
-  // A stepped line across the tops of the bands: flat over each band, vertical between them.
-  function drawOutline(levels: MeterModel, color: string): void {
+  // A stepped line across the bands, flat over each band and vertical between them, drawn
+  // upside down: the dB scale is mirrored so silence is at the top and louder is lower.
+  function drawInvertedOutline(levels: MeterModel, color: string): void {
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.lineJoin = "round";
@@ -145,7 +148,7 @@ export function createSpectrumView({ parent, host }: SpectrumViewOptions) {
     levels.channels.forEach((band, i) => {
       const x0 = edgesX[i] ?? 0;
       const x1 = edgesX[i + 1] ?? x0;
-      const y = Math.min(PLOT_H - 1, yFor(band.level)); // silence: a line along the bottom
+      const y = Math.max(1, PLOT_H - yFor(band.level)); // silence: a line along the top
       if (i === 0) ctx.moveTo(x0, y);
       else ctx.lineTo(x0, y);
       ctx.lineTo(x1, y);
@@ -170,7 +173,7 @@ export function createSpectrumView({ parent, host }: SpectrumViewOptions) {
       ctx.clip();
       drawBars(ballistics.input, colors.input);
       drawBars(ballistics.output, colors.output);
-      drawOutline(ballistics.sidechain, colors.sidechain);
+      drawInvertedOutline(ballistics.sidechain, colors.sidechain);
       ctx.restore();
     }
 

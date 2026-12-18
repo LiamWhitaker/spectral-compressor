@@ -31,8 +31,9 @@ A VST3 audio plugin with a web-based UI, built with **JUCE 8** (C++17) and **Typ
   in time.
 - **Smoothed output gain** from -60 dB to +12 dB, automatable from the DAW.
 - **Live spectrum display.** One bar per band for the input (grey) and the output (blue) drawn
-  over it, so the grey showing above a bar is how much that band is being ducked, with the
-  sidechain as an outline on the same axes. The levels reach the UI through fixed-size atomic
+  over it, so the grey showing above a bar is how much that band is being ducked. The sidechain
+  is an outline hanging from the top: the louder the vocal in a band, the further it reaches
+  down into the music. The levels reach the UI through fixed-size atomic
   arrays, so the audio thread never locks or allocates, and a sample-rate change can't race the
   display.
 - **Stereo peak meters** for input, output and sidechain, fed from the audio thread without
