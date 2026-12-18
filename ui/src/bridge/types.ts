@@ -5,8 +5,12 @@
 
 export type Unsubscribe = () => void;
 
-/** Names of parameters the plugin exposes. Must match the relay names in PluginEditor.h. */
-export type ParameterName = "gain";
+/**
+ * IDs of the parameters the plugin exposes. Must match the parameter IDs in createLayout() in
+ * PluginProcessor.cpp (the editor creates one relay per parameter, named by its ID).
+ */
+export type ParameterName =
+  "threshold" | "ratio" | "attack" | "release" | "scHighpass" | "scLowpass" | "gain";
 
 /** Metering points the plugin publishes. Must match the keys sent by timerCallback in PluginEditor.cpp. */
 export type MeterSource = "input" | "output" | "sidechain";

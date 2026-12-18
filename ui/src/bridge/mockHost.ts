@@ -12,7 +12,15 @@ import type {
   Unsubscribe,
 } from "./types";
 
+// Same ranges and defaults as createLayout() in PluginProcessor.cpp. (The mock's sliders are
+// linear; the real ones are skewed by JUCE.)
 const PARAMETERS: Record<ParameterName, { min: number; max: number; initial: number }> = {
+  threshold: { min: -60, max: 0, initial: -30 },
+  ratio: { min: 1, max: 20, initial: 4 },
+  attack: { min: 5, max: 200, initial: 20 },
+  release: { min: 20, max: 1000, initial: 150 },
+  scHighpass: { min: 20, max: 2000, initial: 100 },
+  scLowpass: { min: 1000, max: 20000, initial: 10000 },
   gain: { min: -60, max: 12, initial: 0 },
 };
 
