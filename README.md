@@ -4,19 +4,26 @@
 
 A VST3 audio plugin with a web-based UI, built with **JUCE 8** (C++17) and **TypeScript**.
 
-> **Status: early development.** The plugin takes a sidechain input and runs the audio through
-> its STFT engine, but doesn't duck anything yet: for now it's a gain stage with level meters.
-> The per-band ducking is next. See the [roadmap](#roadmap).
->
-> **What it will do:** put it on a backing track and feed a vocal into its sidechain. Each
+> **What it does:** put it on a backing track and feed a vocal into its sidechain. Each
 > frequency band of the backing track is compressed according to how loud the vocal is in that
 > same band, clearing space exactly where the vocal sits.
+>
+> **Status: early development.** The core ducking works; a spectrum display and more options
+> are next. See the [roadmap](#roadmap).
 
 <!-- TODO: screenshot / GIF of the plugin running in a DAW -->
 
 ## Features (so far)
 
-- **Sidechain input** (mono or stereo, or switched off) with its own level meter.
+- **Per-band sidechain compression.** The spectrum is split into log-spaced bands (1/6 octave,
+  merged at the bottom so each band is at least two FFT bins wide). In each band, gain
+  reduction is `max(0, sidechain level − threshold) × (1 − 1/ratio)`, smoothed with attack and
+  release, then interpolated across the band so neighbouring frequencies don't step. Both
+  channels get the same gain, so the stereo image doesn't shift.
+- **Controls:** threshold, ratio, attack, release; a sidechain high-pass and low-pass that pick
+  the frequency range that can duck (outside it, nothing is touched); output gain.
+- **Sidechain input** (mono or stereo, or switched off; summed to mono for detection) with its
+  own level meter.
 - **STFT engine**: overlap-add analysis/resynthesis (Hann window, 75% overlap, 1024 points at
   44.1/48 kHz, scaled with the sample rate). Its latency (one FFT frame, ~21 ms) is reported to
   the host for delay compensation, and bypass is delayed by the same amount so the track stays
@@ -138,7 +145,7 @@ scripts/           Build and deploy script
 - [x] Continuous integration: UI checks, Windows build, [pluginval](https://github.com/Tracktion/pluginval), unit tests
 - [x] Sidechain input
 - [x] STFT analysis/resynthesis engine, with latency reported to the host
-- [ ] Per-band ducking: log-spaced bands, threshold, ratio, attack, release, sidechain
+- [x] Per-band ducking: log-spaced bands, threshold, ratio, attack, release, sidechain
       high-pass/low-pass
 - [ ] FFT size options
 - [ ] Spectrum and gain-reduction display in the UI

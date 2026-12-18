@@ -23,12 +23,13 @@ private:
 
     WebGainProcessor& processor;
 
-    // Declaration order matters: the relay must exist before the web view
-    // is built (it's registered in the options), and the attachment must be
-    // destroyed before the web view.
-    juce::WebSliderRelay gainRelay { "gain" };
+    // One relay per plugin parameter, named by its parameter ID; the page finds them with
+    // Juce.getSliderState("<id>"). Declaration order matters: the relays must exist before the
+    // web view is built (they're registered in its options), and the attachments, which
+    // connect each relay to its parameter, must be destroyed before the web view.
+    std::vector<std::unique_ptr<juce::WebSliderRelay>> relays;
     juce::WebBrowserComponent webView;
-    juce::WebSliderParameterAttachment gainAttachment;
+    std::vector<std::unique_ptr<juce::WebSliderParameterAttachment>> attachments;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WebGainEditor)
 };

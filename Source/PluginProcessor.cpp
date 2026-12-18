@@ -10,21 +10,63 @@ WebGainProcessor::WebGainProcessor()
                           .withInput ("Sidechain", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "STATE", createLayout())
 {
-    gainDbParam = apvts.getRawParameterValue ("gain");
+    gainDbParam       = apvts.getRawParameterValue ("gain");
+    thresholdDbParam  = apvts.getRawParameterValue ("threshold");
+    ratioParam        = apvts.getRawParameterValue ("ratio");
+    attackMsParam     = apvts.getRawParameterValue ("attack");
+    releaseMsParam    = apvts.getRawParameterValue ("release");
+    scHighpassHzParam = apvts.getRawParameterValue ("scHighpass");
+    scLowpassHzParam  = apvts.getRawParameterValue ("scLowpass");
 }
 
+// Parameter IDs are saved in the host's sessions and automation: never rename them. To change
+// a parameter's behaviour incompatibly, bump its version number instead.
 juce::AudioProcessorValueTreeState::ParameterLayout WebGainProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
-    layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "gain", 1 },
-        "Gain",
-        juce::NormalisableRange<float> (-60.0f, 12.0f, 0.1f),
-        0.0f,
-        juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    auto add = [&layout] (
+                   const char* id,
+                   const char* name,
+                   juce::NormalisableRange<float>
+                       range,
+                   float defaultValue,
+                   const char* unit,
+                   std::optional<float> centre = std::nullopt)
+    {
+        // Skew so the slider's midpoint lands on `centre`: logarithmic-feeling frequency
+        // sliders, and more resolution for short times and low ratios.
+        if (centre)
+            range.setSkewForCentre (*centre);
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id, 1 },
+            name,
+            range,
+            defaultValue,
+            juce::AudioParameterFloatAttributes().withLabel (unit)));
+    };
+
+    add ("threshold", "Threshold", { -60.0f, 0.0f, 0.1f }, -30.0f, "dB");
+    add ("ratio", "Ratio", { 1.0f, 20.0f, 0.01f }, 4.0f, ":1", 4.0f);
+    add ("attack", "Attack", { 5.0f, 200.0f, 0.1f }, 20.0f, "ms", 30.0f);
+    add ("release", "Release", { 20.0f, 1000.0f, 1.0f }, 150.0f, "ms", 150.0f);
+    add ("scHighpass", "Sidechain high-pass", { 20.0f, 2000.0f, 1.0f }, 100.0f, "Hz", 200.0f);
+    add ("scLowpass", "Sidechain low-pass", { 1000.0f, 20000.0f, 1.0f }, 10000.0f, "Hz", 4500.0f);
+    add ("gain", "Output gain", { -60.0f, 12.0f, 0.1f }, 0.0f, "dB");
 
     return layout;
+}
+
+spectral::SpectralDucker::Parameters WebGainProcessor::readDuckerParameters() const noexcept
+{
+    spectral::SpectralDucker::Parameters p;
+    p.thresholdDb = thresholdDbParam->load();
+    p.ratio       = ratioParam->load();
+    p.attackMs    = attackMsParam->load();
+    p.releaseMs   = releaseMsParam->load();
+    p.highpassHz  = scHighpassHzParam->load();
+    p.lowpassHz   = scLowpassHzParam->load();
+    return p;
 }
 
 void WebGainProcessor::prepareToPlay (double sampleRate, int)
@@ -35,6 +77,8 @@ void WebGainProcessor::prepareToPlay (double sampleRate, int)
 
     // The main bus is at most stereo (see isBusesLayoutSupported).
     stft.prepare (spectral::Stft::fftOrderForSampleRate (sampleRate), 2);
+    ducker.prepare (stft, sampleRate);
+    ducker.setParameters (readDuckerParameters());
 
     // Tell the host how late our output is, so it can delay every other track to match.
     setLatencySamples (stft.getLatencySamples());
@@ -79,7 +123,10 @@ void WebGainProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     recordPeaks (Meter::sidechain, sidechainBus);
     recordPeaks (Meter::input, mainBus); // before any processing
 
-    stft.process (mainBus, sidechainBus, nullptr);
+    // Duck the main bus, band by band, by the sidechain. With no sidechain connected the key
+    // is silent and nothing is ducked.
+    ducker.setParameters (readDuckerParameters());
+    stft.process (mainBus, sidechainBus, &ducker);
 
     for (int i = 0; i < numSamples; ++i)
     {

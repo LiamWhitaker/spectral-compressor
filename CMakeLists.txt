@@ -92,6 +92,10 @@ target_sources(WebGain PRIVATE
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
+    Source/dsp/BandLayout.cpp
+    Source/dsp/BandLayout.h
+    Source/dsp/SpectralDucker.cpp
+    Source/dsp/SpectralDucker.h
     Source/dsp/Stft.cpp
     Source/dsp/Stft.h)
 target_include_directories(WebGain PRIVATE Source)
@@ -130,6 +134,9 @@ if(WEBGAIN_BUILD_TESTS)
     juce_add_console_app(WebGainTests PRODUCT_NAME "WebGain Tests")
     target_sources(WebGainTests PRIVATE
         tests/StftTests.cpp
+        tests/SpectralDuckerTests.cpp
+        Source/dsp/BandLayout.cpp
+        Source/dsp/SpectralDucker.cpp
         Source/dsp/Stft.cpp)
     target_include_directories(WebGainTests PRIVATE Source)
     target_compile_definitions(WebGainTests PRIVATE

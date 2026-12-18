@@ -21,12 +21,38 @@ namespace
 #endif
 static const juce::String kDevServerUrl { "http://localhost:5173" };
 
+namespace
+{
+    // Every parameter the processor has, in order. All of ours are ranged (AudioParameterFloat).
+    std::vector<juce::RangedAudioParameter*> rangedParameters (juce::AudioProcessor& processor)
+    {
+        std::vector<juce::RangedAudioParameter*> result;
+        for (auto* param : processor.getParameters())
+            if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (param))
+                result.push_back (ranged);
+        return result;
+    }
+
+    std::vector<std::unique_ptr<juce::WebSliderRelay>> makeRelays (juce::AudioProcessor& processor)
+    {
+        std::vector<std::unique_ptr<juce::WebSliderRelay>> result;
+        for (auto* param : rangedParameters (processor))
+            result.push_back (std::make_unique<juce::WebSliderRelay> (param->getParameterID()));
+        return result;
+    }
+}
+
 WebGainEditor::WebGainEditor (WebGainProcessor& p)
     : AudioProcessorEditor (&p),
       processor (p),
-      webView (createWebOptions()),
-      gainAttachment (*p.apvts.getParameter ("gain"), gainRelay, nullptr)
+      relays (makeRelays (p)),
+      webView (createWebOptions())
 {
+    // relays was built from the same list, in the same order.
+    const auto params = rangedParameters (p);
+    for (size_t i = 0; i < params.size(); ++i)
+        attachments.push_back (std::make_unique<juce::WebSliderParameterAttachment> (*params[i], *relays[i], nullptr));
+
     addAndMakeVisible (webView);
 
 #if WEBGAIN_DEV_SERVER
@@ -78,12 +104,16 @@ juce::WebBrowserComponent::Options WebGainEditor::createWebOptions()
     std::optional<juce::String> allowedOrigin;
 #endif
 
-    return Options {}
-        .withBackend (Options::Backend::webview2)
-        .withWinWebView2Options (Options::WinWebView2 {}.withUserDataFolder (
-            juce::File::getSpecialLocation (juce::File::SpecialLocationType::tempDirectory)))
-        .withNativeIntegrationEnabled()
-        .withOptionsFrom (gainRelay)
+    auto options = Options {}
+                       .withBackend (Options::Backend::webview2)
+                       .withWinWebView2Options (Options::WinWebView2 {}.withUserDataFolder (
+                           juce::File::getSpecialLocation (juce::File::SpecialLocationType::tempDirectory)))
+                       .withNativeIntegrationEnabled();
+
+    for (auto& relay : relays)
+        options = options.withOptionsFrom (*relay);
+
+    return options
         // JS calls this to hand a key press back to the host (see ui/src/main.js)
         .withNativeFunction (
             "forwardKey",
