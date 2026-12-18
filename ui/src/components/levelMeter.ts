@@ -61,10 +61,9 @@ export function createLevelMeter({ parent, host, source, label, range }: LevelMe
   const dpr = window.devicePixelRatio || 1;
   canvas.width = WIDTH * dpr;
   canvas.height = HEIGHT * dpr;
-  canvas.style.width = WIDTH + "px";
-  canvas.style.height = HEIGHT + "px";
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2D context unavailable");
+  canvas.style.width = `${WIDTH}px`;
+  canvas.style.height = `${HEIGHT}px`;
+  const ctx = get2dContext(canvas);
   ctx.scale(dpr, dpr);
 
   // --- Data in ---
@@ -89,10 +88,10 @@ export function createLevelMeter({ parent, host, source, label, range }: LevelMe
   let gradient: CanvasGradient | null = null;
   let gradientKey = "";
   function gradientFor(c: Colors, min: number, max: number): CanvasGradient {
-    const key = min + "," + max;
+    const key = `${min},${max}`;
     if (!gradient || key !== gradientKey) {
       gradientKey = key;
-      gradient = ctx!.createLinearGradient(0, 0, WIDTH, 0);
+      gradient = ctx.createLinearGradient(0, 0, WIDTH, 0);
       gradient.addColorStop(0, c.ok);
       gradient.addColorStop(dbToFraction(-12, min, max), c.ok);
       gradient.addColorStop(dbToFraction(-6, min, max), c.warn);
@@ -104,37 +103,38 @@ export function createLevelMeter({ parent, host, source, label, range }: LevelMe
   // --- Drawing ---
   let frameId = 0;
   function draw(now: number): void {
-    const c = (colors ??= readColors());
+    colors ??= readColors();
+    const c = colors;
     const { min, max } = getRange();
     const xFor = (db: number) => dbToFraction(db, min, max) * WIDTH;
 
     model.advance(now);
-    ctx!.clearRect(0, 0, WIDTH, HEIGHT);
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
     model.channels.forEach((ch, i) => {
       const y = i * (BAR_H + BAR_GAP);
-      ctx!.fillStyle = c.track;
-      ctx!.fillRect(0, y, WIDTH, BAR_H);
-      ctx!.fillStyle = gradientFor(c, min, max);
-      ctx!.fillRect(0, y, xFor(ch.level), BAR_H);
+      ctx.fillStyle = c.track;
+      ctx.fillRect(0, y, WIDTH, BAR_H);
+      ctx.fillStyle = gradientFor(c, min, max);
+      ctx.fillRect(0, y, xFor(ch.level), BAR_H);
       if (ch.hold > min) {
         // peak-hold tick
-        ctx!.fillStyle = c.hold;
-        ctx!.fillRect(Math.min(WIDTH - 2, xFor(ch.hold)), y, 2, BAR_H);
+        ctx.fillStyle = c.hold;
+        ctx.fillRect(Math.min(WIDTH - 2, xFor(ch.hold)), y, 2, BAR_H);
       }
     });
 
     // Scale: faint 0 dB line through the bars, plus labelled ticks underneath.
     if (min < 0 && max > 0) {
-      ctx!.fillStyle = "rgba(255,255,255,0.25)";
-      ctx!.fillRect(xFor(0), 0, 1, BARS_H);
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.fillRect(xFor(0), 0, 1, BARS_H);
     }
-    ctx!.fillStyle = c.dim;
-    ctx!.font = "10px system-ui, sans-serif";
-    ctx!.textAlign = "center";
+    ctx.fillStyle = c.dim;
+    ctx.font = "10px system-ui, sans-serif";
+    ctx.textAlign = "center";
     for (const db of TICKS_DB.filter((tick) => tick >= min && tick <= max)) {
-      ctx!.fillRect(xFor(db), BARS_H + 2, 1, 3);
-      ctx!.fillText(String(db), xFor(db), HEIGHT - 2);
+      ctx.fillRect(xFor(db), BARS_H + 2, 1, 3);
+      ctx.fillText(String(db), xFor(db), HEIGHT - 2);
     }
 
     frameId = requestAnimationFrame(draw);
@@ -149,4 +149,11 @@ export function createLevelMeter({ parent, host, source, label, range }: LevelMe
       root.remove();
     },
   };
+}
+
+// Returns a non-null context, so the drawing code doesn't need a null check on every call.
+function get2dContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable");
+  return ctx;
 }

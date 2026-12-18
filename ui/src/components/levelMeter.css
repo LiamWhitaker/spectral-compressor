@@ -1,15 +1,15 @@
 .level-meter {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 .level-meter__label {
-	font-size: 11px;
-	letter-spacing: 0.15em;
-	text-transform: uppercase;
-	color: var(--text-dim);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-dim);
 }
 .level-meter canvas {
-	display: block;
+  display: block;
 }
