@@ -1,0 +1,122 @@
+# Spectral Compressor
+
+A VST3 audio plugin with a web-based UI, built with **JUCE 8** (C++17) and **TypeScript**.
+
+> **Status: early development.** The plugin is currently a gain stage with input/output level
+> metering. That foundation (the audio engine, the C++ ↔ web UI bridge, the build and dev
+> tooling) is what the spectral compressor will be built on. See the [roadmap](#roadmap).
+
+<!-- TODO: screenshot / GIF of the plugin running in a DAW -->
+
+## Features (so far)
+
+- **Smoothed gain** from -60 dB to +12 dB, automatable from the DAW.
+- **Stereo input/output peak meters**, fed from the audio thread without locks or allocations.
+- **Web UI** built with Vite + TypeScript, rendered inside the plugin by JUCE's
+  `WebBrowserComponent` (WebView2 on Windows) and embedded in the binary.
+- **Hot-reload UI development**: a dev build of the plugin loads the Vite dev server, so UI
+  changes appear live inside the DAW.
+- **Browser-only UI development**: outside the plugin, the UI runs against a mock host, so it
+  can be developed and tested in a normal browser tab.
+- **Key passthrough**: keyboard shortcuts such as Space reach the DAW even while the plugin
+  window has focus.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Audio thread
+        P[processBlock<br/>gain + peak detection]
+    end
+    subgraph Message thread
+        E[Editor<br/>30 Hz timer]
+    end
+    subgraph WebView
+        H[Host bridge<br/>host.ts]
+        UI[Components<br/>gain control, meters]
+    end
+    P -- "std::atomic peaks<br/>(lock-free)" --> E
+    E -- "levels event" --> H
+    H --> UI
+    UI -- "WebSliderRelay<br/>(parameter + gestures)" --> P
+    UI -- "forwardKey" --> E
+```
+
+Some of the design decisions:
+
+- **Real-time safety.** The audio thread only writes to `std::atomic` peak values. The editor's
+  timer reads and resets them (`exchange`) on the message thread and sends them to the page.
+  The audio thread never locks, allocates or calls into the UI.
+- **A typed UI ↔ plugin contract.** [`ui/src/bridge/types.ts`](ui/src/bridge/types.ts) defines a
+  `Host` interface that both the real JUCE bridge and the mock host implement. Adding a
+  parameter or meter starts there, and the TypeScript compiler then flags everything that
+  needs updating.
+- **Parameters stay in C++.** Parameters live in JUCE's `AudioProcessorValueTreeState`. The UI
+  drives them through `WebSliderRelay`, so automation, undo and state saving work like any
+  native plugin, including grouping each drag into a single automation gesture.
+- **Pure logic is tested separately.** dB conversion, meter ballistics and key handling live in
+  plain modules (`ui/src/model`, `ui/src/services`) with unit tests, apart from the DOM and
+  the bridge.
+
+## Building
+
+Currently Windows only.
+
+**Requirements**
+
+- Visual Studio 2022 with the "Desktop development with C++" workload
+- CMake 3.25+
+- Node.js (current LTS)
+
+JUCE and the WebView2 SDK are downloaded automatically on the first configure.
+
+```powershell
+# Build the UI and plugin, then copy the VST3 to your plugin folder
+.\scripts\deploy.ps1
+
+# Or build only, with CMake presets
+cmake --preset vs2022
+cmake --build --preset release
+```
+
+`deploy.ps1` copies the VST3 to `-Dest`, otherwise to the folder in the `WEBGAIN_DEPLOY_DIR`
+environment variable, otherwise to `C:\Program Files\Common Files\VST3`. Run `Get-Help
+.\scripts\deploy.ps1` for all options, including debug builds.
+
+### UI development
+
+```powershell
+cd ui
+npm install
+npm run dev        # UI in a browser tab against the mock host
+npm test           # unit tests (Vitest)
+npm run typecheck
+```
+
+To see UI changes live inside a DAW, keep `npm run dev` running and deploy a dev build once
+with `.\scripts\deploy.ps1 -Dev`.
+
+## Project layout
+
+```
+Source/            C++ plugin: audio processor and web-view editor
+ui/src/bridge/     The Host contract, the real JUCE bridge and the mock host
+ui/src/components/ UI components (gain control, level meter, key toggle)
+ui/src/model/      Pure logic: dB conversion, meter ballistics
+ui/src/services/   Key passthrough to the DAW
+scripts/           Build and deploy script
+```
+
+## Roadmap
+
+- [ ] Continuous integration: UI checks, Windows/macOS builds, [pluginval](https://github.com/Tracktion/pluginval)
+- [ ] STFT analysis/resynthesis engine, with latency reported to the host
+- [ ] Per-band level detection and gain reduction
+- [ ] Spectrum and gain-reduction display in the UI
+- [ ] Presets and state handling
+- [ ] macOS support
+
+## License
+
+[GNU AGPLv3](LICENSE). This project uses [JUCE](https://juce.com), which is used here under
+the AGPLv3.
