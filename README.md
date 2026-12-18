@@ -1,5 +1,7 @@
 # Spectral Compressor
 
+[![CI](https://github.com/LiamWhitaker/spectral-compressor/actions/workflows/ci.yml/badge.svg)](https://github.com/LiamWhitaker/spectral-compressor/actions/workflows/ci.yml)
+
 A VST3 audio plugin with a web-based UI, built with **JUCE 8** (C++17) and **TypeScript**.
 
 > **Status: early development.** The plugin is currently a gain stage with input/output level
